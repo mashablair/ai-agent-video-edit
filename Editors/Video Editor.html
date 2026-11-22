@@ -447,10 +447,15 @@ async function pick(which){
   try{const h=await showDirectoryPicker({id:'video-'+which,mode:'readwrite'});if(await useFS(which,handleFS(h)))idb.set(which,h)}
   catch(e){if(e.name!=='AbortError')toast(e.message)}
 }
+/* Chrome only opens a picker or permission prompt straight from the click, so nothing may be awaited first:
+   remembered folders are loaded at startup, and a failed reconnect asks for a second click instead of chaining into the picker */
+const remembered={};
 async function connectBtn(which){
-  const h=canPick&&!S[which]?await idb.get(which):null;
-  if(h){try{if(await h.requestPermission({mode:'readwrite'})==='granted'&&await useFS(which,handleFS(h)))return}catch{}}
-  pick(which);
+  const h=canPick&&!S[which]?remembered[which]:null;
+  if(!h)return pick(which);
+  remembered[which]=null;
+  try{if(await h.requestPermission({mode:'readwrite'})==='granted'&&await useFS(which,handleFS(h)))return}catch{}
+  const cn=$('#cn-'+which);cn.querySelector('.st').textContent='Couldn’t reconnect. Click “Choose folder” and pick it again.';cn.querySelector('button').textContent='Choose folder';
 }
 /* side panel width (drag its left edge) and clip thumbnail size */
 function setSide(w){const max=Math.max(320,window.innerWidth-420);w=Math.round(Math.max(300,Math.min(max,w)));document.querySelector('main').style.setProperty('--side',w+'px');return w}
@@ -471,7 +476,7 @@ $('#in-lib').onchange=e=>e.target.files.length&&useFS('lib',listFS(e.target.file
   if(!canPick)return;
   for(const w of ['vid','lib']){const h=await idb.get(w);if(!h)continue;
     try{if(await h.queryPermission({mode:'readwrite'})==='granted'){await useFS(w,handleFS(h))}
-      else{const cn=$('#cn-'+w);cn.querySelector('.st').textContent='Remembered: '+h.name+'. Click to reconnect';cn.querySelector('button').textContent='Reconnect'}}catch{}}
+      else{remembered[w]=h;const cn=$('#cn-'+w);cn.querySelector('.st').textContent='Remembered: '+h.name+'. Click to reconnect';cn.querySelector('button').textContent='Reconnect'}}catch{}}
 })();
 
 /* ---------- loading ---------- */
