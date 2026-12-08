@@ -201,12 +201,18 @@ async function useFS(fs){
   $('#projSel').value=f;await load(f);return true}
 async function pick(){if(!canPick){$('#inDir').click();return}
   try{const h=await showDirectoryPicker({id:'cut-vid',mode:'readwrite'});if(await useFS(handleFS(h)))idb.set('vid',h)}catch(e){if(e.name!=='AbortError')toast(esc(e.message))}}
-$('#bConn').onclick=async()=>{const h=canPick&&await idb.get('vid');
-  if(h){try{if(await h.requestPermission({mode:'readwrite'})==='granted'&&await useFS(handleFS(h)))return}catch{}}pick()};
+/* Chrome only opens a picker or permission prompt straight from the click, so nothing may be awaited first (same fix as the
+   Video Editor, 2026-11-22): the remembered folder is loaded at startup, and a failed reconnect asks for a second click */
+let remembered=null;
+$('#bConn').onclick=async()=>{const h=canPick&&!S.vid?remembered:null;
+  if(!h)return pick();
+  remembered=null;
+  try{if(await h.requestPermission({mode:'readwrite'})==='granted'&&await useFS(handleFS(h)))return}catch{}
+  $('#cn .st').textContent='Couldn’t reconnect. Click “Choose folder” and pick it again.';$('#bConn').textContent='Choose folder'};
 $('#inDir').onchange=e=>e.target.files.length&&useFS(listFS(e.target.files));
 (async()=>{if(!canPick)return;const h=await idb.get('vid');if(!h)return;
   try{if(await h.queryPermission({mode:'readwrite'})==='granted')await useFS(handleFS(h));
-    else{$('#cn .st').innerHTML='Remembered <b>'+esc(h.name)+'</b>. Click to reconnect';$('#bConn').textContent='Reconnect'}}catch{}})();
+    else{remembered=h;$('#cn .st').innerHTML='Remembered <b>'+esc(h.name)+'</b>. Click to reconnect';$('#bConn').textContent='Reconnect'}}catch{}})();
 $('#projSel').onchange=async e=>{if(S.dirty&&!confirm('You have unsaved cut changes. Switch anyway?')){e.target.value=S.file;return}await load(e.target.value)};
 
 /* ---------- load ---------- */

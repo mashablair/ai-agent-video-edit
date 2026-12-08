@@ -156,23 +156,35 @@ def layout(headline, tail=lambda s: 0):
     sys.exit("headline too long for a thumbnail")
 
 BANG_H = 1.25                                                           # ❗ height / font size (hers: taller than the caps)
-def headline_layers(headline, sticker=None, bang=False):
+def headline_layers(headline, sticker=None, bang=False, scale=1.0, bottom=None, align="left"):
+    """scale = text size vs the largest that fits (Video Editor's Thumbnail tab; shrinks again if a line would leave the frame);
+    bottom = the box's bottom edge as a fraction of the height (default: the IG grid-safe line, 0.875);
+    align = "left" (the approved look: lines start at x0, stepped on the right) or "center" (each line centred, stepped on both sides; her request 2026-12-08)."""
     bw = lambda s: emoji_img("❗", int(BANG_H*s)).width
     s, L, width = layout(headline, (lambda s: int(s*0.06) + bw(s) - int(s*0.36)) if bang else (lambda s: 0))
+    if scale != 1.0:
+        s0 = s; s = max(int(40*K), int(s0*scale))
+        while True:
+            reg, ita = fonts(s); sp = reg.getlength(" ")
+            width = lambda ln, reg=reg, ita=ita, sp=sp: sum(wlen(w, ita if a else reg) for w, a in ln) + sp*(len(ln)-1)
+            tail = (int(s*0.06) + bw(s) - int(s*0.36)) if bang else 0
+            if s <= s0 or max(width(l) for l in L[:-1] + [L[-1]]) + max(0, tail) <= W - 2*int(s*0.36) - int(64*K) - int(44*K): break
+            s -= max(1, int(4*K))
     reg, ita = fonts(s); sp = reg.getlength(" ")
     lh = [int((ita if any(a for _, a in ln) else reg).size*1.02) for ln in L]
     padx, pady, x0, r = int(s*0.36), int(s*0.22), int(64*K), int(s*0.26)
-    y = ytop = safe()[1] - int(30*K) - sum(lh) - 2*pady                   # the whole box inside the grid-safe area
+    y = ytop = int(bottom*H if bottom else safe()[1]) - int(30*K) - sum(lh) - 2*pady   # default: the whole box inside the grid-safe area
     box = Image.new("L", (W, H), 0); d = ImageDraw.Draw(box); rows = []
-    for i, (ln, h) in enumerate(zip(L, lh)):                               # one rounded rect per line...
-        rows.append((y-(pady if i == 0 else 0), y+h+(pady if i == len(L)-1 else 0), x0+width(ln)+2*padx)); y += h
-    for y0, y1, x1 in rows: d.rounded_rectangle([x0, y0, x1, y1], radius=r, fill=255)
-    for (a0, a1, ax), (b0, b1, bx) in zip(rows, rows[1:]):                # ...joined into one stepped shape
-        d.rectangle([x0, a1-r, min(ax, bx), b0+r], fill=255)
+    for i, (ln, h) in enumerate(zip(L, lh)):                               # one rounded rect per line (y0, y1, left, right)...
+        wl = width(ln)+2*padx; xl = int((W-wl)/2) if align == "center" else x0
+        rows.append((y-(pady if i == 0 else 0), y+h+(pady if i == len(L)-1 else 0), xl, xl+wl)); y += h
+    for y0, y1, xl, xr in rows: d.rounded_rectangle([xl, y0, xr, y1], radius=r, fill=255)
+    for (a0, a1, al, ar), (b0, b1, bl, br) in zip(rows, rows[1:]):        # ...joined into one stepped shape
+        d.rectangle([max(al, bl), a1-r, min(ar, br), b0+r], fill=255)
     boxl = Image.new("RGBA", (W, H), BOX+(0,)); boxl.putalpha(box.point(lambda v: int(v*BOX_ALPHA)).filter(ImageFilter.GaussianBlur(K)))
     txt = Image.new("RGBA", (W, H)); dt = ImageDraw.Draw(txt); y = ytop
-    for ln, h in zip(L, lh):
-        x = x0+padx
+    for ln, h, row in zip(L, lh, rows):
+        x = row[2]+padx
         for w, acc in ln:
             f = ita if acc else reg; col = BLUSH if acc else CREAM; yy = y - f.getbbox("A")[1]*0.55
             for g in segs(w):
@@ -187,11 +199,11 @@ def headline_layers(headline, sticker=None, bang=False):
         stk.alpha_composite(e, (int(x - sp + s*0.06), int(base_y - e.height + s*0.04)))
     if sticker:
         e = emoji_img(sticker, int(s*0.92)); m = int(44*K)
-        step = [(a, b) for a, b in zip(rows, rows[1:]) if b[2] - a[2] >= e.width*1.15]   # a line wider than the one above
+        step = [(a, b) for a, b in zip(rows, rows[1:]) if b[3] - a[3] >= e.width*1.15]   # a line reaching further right than the one above
         if step:                                                           # in that empty corner, near its right end, resting on the lower line
-            (a0, a1, ax), (b0, b1, bx) = step[0]; ex = max(ax + int(s*0.12), bx - int(s*0.5) - e.width); ey = b0 - int(e.height*0.72)
+            (a0, a1, al, ax), (b0, b1, bl, bx) = step[0]; ex = max(ax + int(s*0.12), bx - int(s*0.5) - e.width); ey = b0 - int(e.height*0.72)
         else:                                                              # no step: on the top-right corner of the box
-            ex = rows[0][2] - int(e.width*0.55); ey = rows[0][0] - int(e.height*0.62)
+            ex = rows[0][3] - int(e.width*0.55); ey = rows[0][0] - int(e.height*0.62)
         stk.alpha_composite(e, (int(min(ex, W - m - e.width)), int(ey)))
     return boxl, txt, stk, dict(size=s, lines=[" ".join(w for w, _ in ln) for ln in L], sticker=sticker or "", bang=bang)
 
@@ -204,6 +216,73 @@ def make(v, t, headline, out, sticker=None, bang=False):
     canvas.convert("RGB").save(out, quality=94)
     return dict(file=out, t=round(t,2), **info)
 
+# ---------- 5. from the Video Editor's Thumbnail tab (2026-12-08): exactly what she set there ----------
+def crop_box(sw, sh, zoom=1.0, cx=0.5, cy=0.5):
+    """The 9:16 window she framed: the largest 9:16 rect of the source, divided by zoom, centred on (cx, cy) (fractions of the source), kept inside.
+    Same rule as thCrop() in Editors/Video Editor.html."""
+    cw, ch = (sh*9/16, sh) if sw/sh > 9/16 else (sw, sw*16/9)
+    cw, ch = cw/max(1.0, zoom), ch/max(1.0, zoom)
+    return min(max(0, cx*sw - cw/2), sw - cw), min(max(0, cy*sh - ch/2), sh - ch), cw, ch
+
+def editor_frame(v, te, t, fps):
+    """Safety check (her rule after 1205-4, 2026-12-08: the thumbnail must be the frame she saw). The editor's preview is the cut project's
+    proxy at the raw time her cuts map te to (the last frame at or before it, cropped like the clean video). Compare that frame with the
+    clean video's frames around t and return the time of the one that matches; stop if none does, rather than deliver another frame."""
+    vdir = os.path.dirname(os.path.abspath(v)); code = os.path.basename(vdir).split(" ")[0]
+    cp = os.path.join(vdir, "editor files", f"{code}_cut_project.json")
+    if not os.path.isfile(cp): print("  frame check skipped: no cut project"); return t
+    C = json.load(open(cp)); K = C.get("renderedKeep") or C["keep"]; off = 0.0; r = None
+    for a, b in K:
+        if te < off + (b - a): r = a + max(0.0, te - off); break
+        off += b - a
+    if r is None: r = K[-1][1]
+    px = os.path.join(ROOT, C["proxy"])
+    if not os.path.isfile(px): print("  frame check skipped: no proxy"); return t
+    pw, ph = size(px); f = pw / C.get("w", pw); cr = C.get("crop") or [0, 0, C.get("w", pw), C.get("h", ph)]
+    small = lambda im: cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (135, 240), interpolation=cv2.INTER_AREA).astype(np.float32)
+    ref = grab(px, max(0.0, int(r*fps + 1e-3)/fps - 0.001))
+    ref = small(ref[int(cr[1]*f):int((cr[1]+cr[3])*f), int(cr[0]*f):int((cr[0]+cr[2])*f)])
+    cands = [t + k/fps for k in range(-3, 4) if t + k/fps >= 0]
+    errs = [(float(np.abs(small(grab(v, c)) - ref).mean()), c) for c in cands]
+    e, best = min(errs); e0 = dict((c, x) for x, c in errs)[t]
+    if e > 6: sys.exit(f"frame check FAILED: no clean-video frame near {te:.3f}s looks like the editor's (best diff {e:.1f}); not delivering")
+    if best != t: print(f"  frame check: the editor showed the frame {round((best-t)*fps):+d} from {te:.3f}s (diff {e:.1f} vs {e0:.1f}); using it")
+    else: print(f"  frame check OK: same frame as the editor (diff {e:.1f})")
+    return best
+
+def make_spec(v, spec, out):
+    """spec (broll project "thumbEdit"): src "frame" (t = seconds in the clean video) or "image" (image = path from her folder),
+    headline, size (text scale), boxY (box bottom, fraction of the height), zoom/cx/cy (framing), blur (frame only), grade, sticker, bang."""
+    if spec.get("src") == "image":
+        try: import pillow_heif; pillow_heif.register_heif_opener()
+        except Exception: pass
+        from PIL import ImageOps
+        im = ImageOps.exif_transpose(Image.open(os.path.join(ROOT, spec["image"]))).convert("RGB")
+        hi = np.array(im)[:, :, ::-1].copy(); a = None
+    else:
+        # the editor shows the last frame at or before the playhead; ffmpeg -ss gives the first at or after it (1205-4: a blink one frame later)
+        n, d = map(int, run(["ffprobe","-v","error","-select_streams","v","-show_entries","stream=r_frame_rate","-of","csv=p=0",v]).strip().split("/"))
+        fps = n/d; t = max(0.0, int(float(spec.get("t", 0))*fps + 1e-3)/fps - 0.001)
+        t = editor_frame(v, float(spec.get("t", 0)), t, fps); hi = grab(v, t)
+        a = cv2.resize(matte(v, t), (hi.shape[1], hi.shape[0])) if spec.get("blur", True) else None
+    x0, y0, cw, ch = crop_box(hi.shape[1], hi.shape[0], float(spec.get("zoom", 1)), float(spec.get("cx", 0.5)), float(spec.get("cy", 0.5)))
+    M = lambda im: cv2.resize(im[int(y0):int(y0+ch), int(x0):int(x0+cw)], (W, H), interpolation=cv2.INTER_LANCZOS4)
+    frame = M(hi)
+    p = crisp(frame) if spec.get("grade", spec.get("src") != "image") else frame.astype(np.float32)
+    if a is not None:
+        a3 = cv2.GaussianBlur(M(a), (0,0), 1.2*K)[..., None]; p = p*a3 + cv2.GaussianBlur(p, (0,0), 5*K)*0.97*(1-a3)
+    canvas = Image.fromarray(np.clip(p, 0, 255).astype(np.uint8)[:, :, ::-1])
+    if cw < 0.8*W: canvas = canvas.filter(ImageFilter.UnsharpMask(2, 60, 2))       # a small source (her phone screenshot) scaled up
+    canvas = canvas.convert("RGBA")
+    boxl, txt, stk, info = headline_layers(spec["headline"], spec.get("sticker") or None, bool(spec.get("bang")),
+                                           float(spec.get("size", 1.0)), spec.get("boxY"), spec.get("align", "left"))
+    canvas.alpha_composite(boxl)
+    for lay, op in ((txt, 0.35), (stk, 0.4)):
+        sh = Image.new("RGBA", (W, H)); sh.putalpha(lay.getchannel("A").point(lambda v: v*op))
+        canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4*K)), (0, int(3*K))); canvas.alpha_composite(lay)
+    canvas.convert("RGB").save(out, quality=94)
+    return dict(file=out, t=spec.get("t"), **info)
+
 def outputs(name, outdir, n):
     """Never overwrite: first set NAME_thumb_1..n, then NAME_thumb_v2_1..n, ..."""
     for v in range(1, 100):
@@ -214,7 +293,8 @@ def outputs(name, outdir, n):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("video", help="Videos/ folder name or a video path")
-    ap.add_argument("--headline", required=True); ap.add_argument("--out")
+    ap.add_argument("--headline"); ap.add_argument("--out")
+    ap.add_argument("--spec", help="JSON (or a .json file): the Video Editor's Thumbnail tab settings (broll project thumbEdit); writes one thumbnail")
     ap.add_argument("--n", type=int, default=3); ap.add_argument("--at", type=float, nargs="*")
     ap.add_argument("--sticker", help="one emoji in the box's empty step corner"); ap.add_argument("--bang", action="store_true", help="oversized red ❗ after the last word")
     g = ap.parse_args()
@@ -230,6 +310,16 @@ if __name__ == "__main__":
         if not cands: sys.exit(f"no clean video in {vdir} (run step 1 first)")
         video = os.path.join(vdir, cands[max(cands)])
     W, H = size(video); K = W/1080; os.makedirs(outdir, exist_ok=True)
+    if g.spec:
+        spec = json.load(open(g.spec)) if os.path.isfile(g.spec) else json.loads(g.spec)
+        if g.headline: spec["headline"] = g.headline
+        if not (spec.get("headline") or "").strip(): sys.exit("the thumbnail has no headline")
+        tag, files = outputs(name, outdir, 1); r = make_spec(video, spec, files[0])
+        with open(os.path.join(outdir, f"{name.split(' ')[0]}_thumb{tag}_list.txt"), "w") as fh:
+            fh.write(f"Made in the Video Editor's Thumbnail tab\nVideo: {os.path.basename(video)}\nSettings: {json.dumps(spec, ensure_ascii=False)}\n"
+                     f"{os.path.basename(r['file'])}: text {r['size']}px, lines {r['lines']}\n")
+        print("THUMB", r["file"]); sys.exit(0)
+    if not g.headline: sys.exit("--headline is required (or --spec)")
     times = g.at or [r["t"] for r in pick(score_frames(video), g.n)]
     tag, files = outputs(name, outdir, len(times))
     res = [make(video, t, g.headline, f, g.sticker, g.bang) for t, f in zip(times, files)]

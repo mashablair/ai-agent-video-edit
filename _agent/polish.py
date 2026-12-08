@@ -170,7 +170,32 @@ def merge_keep(keep,dur):
 
 def del_ranges(E): return [(d[0],d[1]) for d in E.get("delete_words",[])]
 
-def auto_segs(W,dur,E,db,fps):
+def phantoms(W,E,wav):
+    """Drop deletions of a non-word fragment (<=2 letters, not a filler, not a repeat of a neighbour, e.g. "y") that the ASR
+    split off the END of the word before. Re-transcribes ~1 s either side on its own (shorter windows mishear: "Because ye it
+    says"): if the words before and after come out next to each other and the next word starts after the fragment, the
+    fragment's sound belongs to the word before ("Becau|se"), so cutting it chops that word. A real stumble ("financial s-
+    status") is absorbed into the NEXT word, and one with silence before it ("Be- in my opinion") has its own onset: both still cut. Fillers/repeats are skipped: the ASR drops those too.
+    1124-4: "Because" + "y"; cutting the "y" chopped off "-cause" (2026-12-01)."""
+    import soundfile as sf, numpy as np
+    keep=[]; audio,sr=sf.read(wav,dtype="float32"); tmp=wav+".phantom.wav"; db=np.array(db10(wav))
+    for d in E.get("delete_words",[]):
+        a,b=d[0],d[1]; frag=[_norm(W[i]["w"]) for i in range(a,b+1)]
+        if not (b-a<=1 and a>0 and b+1<len(W)) or any(len(x)>2 or x in FILLERS for x in frag): keep.append(d); continue
+        pv,nx=_norm(W[a-1]["w"]),_norm(W[b+1]["w"])
+        if any(x in (pv,nx) for x in frag): keep.append(d); continue
+        t=int(W[a]["s"]*100); floor=np.percentile(db[max(0,t-500):t+500],15)
+        if db[max(0,t-8):t+8].min()<floor+15: keep.append(d); continue   # real silence before it: its own onset (a stutter "Be-")
+        s=max(0.0,min(W[a-1]["s"]-0.15,W[a]["s"]-1.0)); e=min(len(audio)/sr,max(W[b+1]["e"]+0.15,W[b]["e"]+1.0))
+        sf.write(tmp,audio[int(s*sr):int(e*sr)],sr); H=asr_words(tmp)[0]; heard=[_norm(x["w"]) for x in H]
+        fm=(W[a]["s"]+W[b]["e"])/2-s
+        if any(heard[k]==pv and heard[k+1]==nx and H[k+1]["s"]>fm for k in range(len(heard)-1)):
+            print(f"phantom word, NOT cut: {W[a]['w']!r} @{W[a]['s']:.2f} (heard alone: {' '.join(heard)})"); continue
+        keep.append(d)
+    if os.path.exists(tmp): os.remove(tmp)
+    return dict(E,delete_words=keep)
+
+def auto_segs(W,dur,E,db,fps,wav=None):
     import numpy as np
     sm,th=pause_level(db); ix=lambda t: min(len(db)-1,max(0,int(t*100)))
     lv=lambda t: sm[ix(t)]; quiet=lambda t: sm[ix(t)]<th[ix(t)]
@@ -278,9 +303,56 @@ def auto_segs(W,dur,E,db,fps):
                 else: pieces[-1][1]=tail; pieces.append([lead,y])
             o2+=[{"s":u,"e":v} for u,v in pieces if v-u>0.05]
         out=o2
+    if wav: out=valley_edges(out,W,DEL,sm,wav)
     F=1/fps
     for g in out: g["s"]=round(g["s"]/F)*F; g["e"]=round(g["e"]/F)*F
     return [g for g in out if g["e"]>g["s"]]
+
+def valley_edges(out,W,DEL,sm,wav):
+    """A join next to a cut word lands in the quiet gap, not on a sliver of the cut word (her 1108-5 re-cut, 2026-12-04:
+    "VERY poorly cut"). ASR word times are often 0.1-0.25 s off, so a piece that ended at the cut word's start ran into the
+    start of the "uh" / "And" / "um" being cut, and one that started at the kept word's start kept the tail of the cut word
+    before it: short audible slivers. Her fixes all put the edge in the silence between the two sounds (-47..-60 dB).
+    So, only at joins with cut words in between: if the edge sits on sound (>= 12 dB over the quietest point within ~0.35 s
+    on the kept side, and that point is real quiet, <= -32 dB) and the stretch between that gap and the edge is VOICED (a
+    vowel/nasal sliver: spectral centroid < 2.2 kHz, pitch correlation >= 0.5), the edge moves to the gap (end: where the gap
+    begins + 0.03 s; start: where it ends - 0.03 s). An unvoiced stretch is a soft s/t/k ending of the kept word: kept (a first
+    version without this check turned "efforts" into "effort" and chopped "you're just not" in 1108-3)."""
+    import numpy as np, soundfile as sf
+    A,sr=sf.read(wav,dtype="float32")
+    ix=lambda t: min(len(sm)-1,max(0,int(round(t*100))))
+    KW=[w for i,w in enumerate(W) if i not in DEL]; DW=[w for i,w in enumerate(W) if i in DEL]
+    nw=lambda w: re.sub(r"[^a-z']","",w["w"].lower())
+    def voiced(a,b):
+        x=A[int(a*sr):int(b*sr)]
+        if len(x)<int(0.03*sr): return False
+        x=x-x.mean(); S=np.abs(np.fft.rfft(x*np.hanning(len(x))))+1e-9; f=np.fft.rfftfreq(len(x),1/sr)
+        ac=np.correlate(x,x,"full")[len(x)-1:]; ac=ac/(ac[0]+1e-9); lo,hi=sr//400,min(len(ac)-1,sr//80)
+        return (S*f).sum()/S.sum()<2200 and hi>lo and ac[lo:hi].max()>=0.5
+    def fix(t,lo,hi,end):
+        if hi-lo<0.05: return t
+        a,b=ix(lo),ix(hi); seg=sm[a:b+1]
+        if not len(seg): return t
+        k=int(np.argmin(seg)); mn=float(seg[k])
+        if mn>-32 or sm[ix(t)]<mn+12: return t   # no real gap here, or the edge is already quiet
+        g0=g1=a+k   # the gap around the quietest point
+        while g0-1>=a and sm[g0-1]<=mn+10: g0-=1
+        while g1+1<=b and sm[g1+1]<=mn+10: g1+=1
+        if end: return min(t,g0/100+0.03) if voiced(g1/100,t) else t   # sliver = from the gap's end to the edge
+        return max(t,g1/100-0.03) if voiced(t,g0/100) else t           # sliver = from the edge to the gap's start
+    for k,g in enumerate(out):
+        inn=[w for w in KW if g["s"]<=(w["s"]+w["e"])/2<g["e"]]
+        if not inn: continue
+        # not at a repeat ("I [I]", "[you] you"): the cut and kept word sound the same, so the sliver may be the kept word
+        cutA=[w for w in DW if k+1<len(out) and g["e"]-0.3<(w["s"]+w["e"])/2<out[k+1]["s"]+0.3]
+        cutB=[w for w in DW if k>0 and out[k-1]["e"]-0.3<(w["s"]+w["e"])/2<g["s"]+0.3]
+        if cutA and nw(cutA[0])!=nw(inn[-1]):   # end edge, a cut word follows
+            w=inn[-1]; e=fix(g["e"],max(w["s"]+0.5*(w["e"]-w["s"]),g["e"]-0.35),g["e"],True)
+            if e!=g["e"]: print(f"  join at {g['e']:.2f}s was on the start of a cut word: moved to the gap at {e:.2f}s"); g["e"]=e
+        if cutB and nw(cutB[-1])!=nw(inn[0]):   # start edge, a cut word precedes
+            w=inn[0]; s=fix(g["s"],g["s"],min(g["s"]+0.35,w["s"]+0.05),False)   # not into the kept word (a "p" closure in "people" looked like the gap)
+            if s!=g["s"]: print(f"  join at {g['s']:.2f}s was on the end of a cut word: moved to the gap at {s:.2f}s"); g["s"]=s
+    return [g for g in out if g["e"]-g["s"]>0.05]
 
 def plan(wd):
     import numpy as np
@@ -288,7 +360,8 @@ def plan(wd):
     if E.get("keep"):   # her cuts from the Cut Editor: rendered exactly as she set them
         segs=merge_keep(E["keep"],dur); print(f"using her cuts from the Cut Editor ({len(segs)} pieces)")
     else:
-        segs=auto_segs(W,dur,E,db10(f"{wd}/a16.wav"),M["fps"])
+        E=phantoms(W,E,f"{wd}/a16.wav")
+        segs=auto_segs(W,dur,E,db10(f"{wd}/a16.wav"),M["fps"],f"{wd}/a16.wav")
     inside=lambda t: any(g["s"]<=t<g["e"] for g in segs)
     DEL=set(i for i,w in enumerate(W) if not inside((w["s"]+min(w["e"],w["s"]+0.6))/2))
     shh=M["h"]; sw=M["w"]
@@ -357,7 +430,7 @@ def plan(wd):
             return int(min(shh-0.25*shh-oh,fb+mg))
         if E.get("hook"): ovy["hook"]=place(0.15,2.9,370*sc,230*sc)
         for n_,e in enumerate(events): ovy[f"card{n_}"]=place(e["t"]-0.1,e["t"]+4.2,270*sc,300*sc)
-    P={"segs":segs,"off":off,"z":z,"anc":anc,"events":events,"hook":E.get("hook"),"chunks":chunks,"ovy":ovy,"speed":float(E.get("speed",1.0))}
+    P={"segs":segs,"off":off,"z":z,"anc":anc,"events":events,"hook":E.get("hook"),"chunks":chunks,"ovy":ovy,"speed":float(E.get("speed",1.0)),"crop":E.get("crop")}
     W_(f"{wd}/plan.json",P)
     if E.get("hook") or events: make_cards(wd,M,P)
     L=off[-1]/P["speed"]; lines=[f"Original {int(dur//60)}:{dur%60:04.1f} -> edited {int(L//60)}:{L%60:04.1f}"+(f" (at {P['speed']}x)" if P["speed"]!=1 else ""),"Removed (timestamps in the original):"]
@@ -371,6 +444,7 @@ def plan(wd):
     open(f"{wd}/cutlist.txt","w").write("\n".join(lines)+"\n")
     print(f"{len(segs)} segments, {off[-1]:.2f}s of {dur:.1f}s (expected frames {round(off[-1]*M['fps'])}); chunks={len(chunks)}")
     print("KEPT TEXT:"," ".join(w["w"] for i,w in enumerate(W) if i not in DEL))
+    for c in lint_kept(W,DEL): print("  CHECK:",c)
 
 def pauses(wd):
     """Every pause >=0.4s between two kept words (raw time), with a frame strip (WD/pauses.jpg, 3 frames per pause) so Claude
@@ -518,10 +592,12 @@ def chunk(wd,n):
         st=(round(g["s"]*fps)-0.5)/fps-t0
         f.append(f"[0:v]trim=start={max(0,st):.5f}:end={st+nk/fps:.5f},setpts=N/({fps}*TB){zz},tpad=stop_mode=clone:stop=3,trim=end_frame={nk},setsar=1[v{k}]"); labs.append(f"[v{k}]")
     f.append("".join(labs)+f"concat=n={len(labs)}:v=1:a=0[b0]")
+    if P.get("crop"):   # [x,y,w,h] raw pixels, scaled back to full size: hides a recording-app watermark (BIGVU, 2026-12-07)
+        x,y,w,h=P["crop"]; f.append(f"[b0]crop={w}:{h}:{x}:{y},scale={VW}:{VH}:flags=lanczos,setsar=1[b0c]")
     OV=[]; OY=P.get("ovy",{})
     if P["hook"]: OV.append((f"{wd}/hook.png",0.15,2.9,"top",OY.get("hook")))
     for n2,e in enumerate(P["events"]): OV.append((f"{wd}/card{n2}.png",e["t"]-0.1,e["t"]+4.2,"left",OY.get(f"card{n2}")))
-    inputs=[]; last="b0"; q=0
+    inputs=[]; last="b0c" if P.get("crop") else "b0"; q=0
     for png,a,b,kind,oy in OV:
         if b<O or a>O+Dd: continue
         q+=1; inputs+=["-loop","1","-framerate",str(fps),"-t",f"{Dd+1:.2f}","-i",png]
@@ -626,6 +702,27 @@ def code(name): return name.split(" ")[0]   # "1108-4 stop chasing" -> "1108-4":
 
 def edfiles(name):   # one folder per video: Videos/<name>/ (deliverables) and Videos/<name>/editor files/ (projects, proxy, voice)
     d=f"{VIDDIR}/Videos/{name}/editor files"; os.makedirs(d,exist_ok=True); return d
+def lint_kept(W,DEL):
+    """Things her 1108-5 re-cut fixed by hand (2026-12-04) that a word-level cut plan can leave in: a doubled word ("the the",
+    "my my"), a restart where the first try is a cut-off start of the next word ("what whatever"), "just" / "honestly" left in front
+    of a restart ("we just we stay"), a sentence-opening And/So/But (her 1103-5 rule), and the last word of a cut sentence left
+    stranded ("this way." cut, "way." kept). Printed after KEPT TEXT; decide each one by reading the sentence."""
+    K=[i for i in range(len(W)) if i not in DEL]; n=lambda i: re.sub(r"[^a-z']","",W[i]["w"].lower()); out=[]
+    for a,b in zip(K,K[1:]):
+        x,y=n(a),n(b); at=f'{W[a]["s"]:.1f}s'
+        if x and x==y and x not in ("that","had","very","so","bye","no","yes","yeah"): out.append(f'{at} doubled word "{W[a]["w"]} {W[b]["w"]}"')
+        elif len(x)>=3 and y.startswith(x) and y!=x: out.append(f'{at} restart "{W[a]["w"]} {W[b]["w"]}" (first try cut off)')
+    for j,(a,b) in enumerate(zip(K,K[1:])):
+        if j+2<len(K) and n(b) in ("just","honestly","like") and n(a)==n(K[j+2]): out.append(f'{W[a]["s"]:.1f}s restart "{W[a]["w"]} {W[b]["w"]} {W[K[j+2]]["w"]}"')
+    for j,i in enumerate(K):
+        prev=K[j-1] if j else None; sent=prev is None or re.search(r"[.?!]$",W[prev]["w"])
+        if i-1 in DEL and j+1<len(K) and n(i-1) and n(i-1)==n(K[j+1]) and n(i)!=n(i-1):   # "We [cut] just we": the restart's filler kept
+            out.append(f'{W[i]["s"]:.1f}s "{W[i]["w"]}" left between a cut "{W[i-1]["w"]}" and its restart "{W[K[j+1]]["w"]}": part of the false start?')
+        if sent and n(i) in ("and","so","but"): out.append(f'{W[i]["s"]:.1f}s sentence starts with "{W[i]["w"]}" (cut it unless it carries meaning)')
+        if i-1 in DEL and re.search(r"[.?!]$",W[i]["w"]) and (prev is None or re.search(r"[.?!,]$",W[prev]["w"])):
+            out.append(f'{W[i]["s"]:.1f}s "{W[i]["w"]}" kept alone after a cut: the end of a sentence that was cut?')
+    return out
+
 FILLERS={"um","uh","umm","uhm","hmm","mm","er","ah","erm"}
 FILLER_PHRASES={"you know","i mean","like","basically","kind of","sort of","you see","right","okay so","so yeah"}
 def _norm(w): return re.sub(r"[^a-z']","",w.lower())
@@ -669,6 +766,7 @@ def cutproject(wd,name,clean=None):
           "words":[{"w":w["w"],"s":round(w["s"],3),"e":round(w["e"],3)} for w in W],"db":[int(round(max(-90,x))) for x in db] if not isinstance(db,list) else db,
           "cuts":cuts,"keep":keep,"autoKeep":old.get("autoKeep") or keep,"renderedKeep":keep,"ignored":old.get("ignored",[]),
           "status":"rendered","savedAt":None}
+    if E.get("crop") or old.get("crop"): proj["crop"]=E.get("crop") or old.get("crop")   # fromcut carries it into her re-renders
     W_(pj,proj); print("cut project:",pj,f"({len(keep)} pieces, {len(cuts)} cuts)")
 
 def fromcut(projpath,wd):
@@ -680,7 +778,7 @@ def fromcut(projpath,wd):
     lv=(P.get("noise") or {}).get("level","standard")   # projects from before 2026-11-11 were all rendered with "standard"
     vp=os.path.join(VIDDIR,(P.get("voices") or {}).get(lv,P.get("voice","")))
     if os.path.isfile(vp): shutil.copy(vp,f"{wd}/voice_{lv}.wav")
-    W_(f"{wd}/edits.json",{"keep":P["keep"],"noise":lv})
+    W_(f"{wd}/edits.json",{"keep":P["keep"],"noise":lv,**({"crop":P["crop"]} if P.get("crop") else {})})
     old,new=P.get("renderedKeep") or [],P["keep"]
     sg=lambda L:set((round(a,2),round(b,2)) for a,b in L)
     print(f"her cuts: {len(new)} pieces, {sum(b-a for a,b in new):.2f}s (last render {sum(b-a for a,b in old):.2f}s); pieces changed since the last render: {len(sg(new)-sg(old))}")
@@ -746,6 +844,7 @@ def remap(projpath,brollpath):
         mid=(w["s"]+min(w["e"],w["s"]+0.6))/2
         if innew(mid) and not inold(mid):
             s,_=_r2c(max(w["s"],mid-0.3),new,on); e,_=_r2c(min(w["e"],mid+0.3),new,on)
+            if len(_norm(w["w"]))<=2 and any(x["s"]<=(s+e)/2<x["e"] for x in words): continue   # an ASR fragment of the caption word already there (1124-4 "Because"+"y")
             words.append({"w":w["w"],"s":round(s,3),"e":round(max(e,s+0.05),3)}); added.append(w["w"])
     B["words"]=sorted(words,key=lambda w:w["s"]); flags=[]
     for key in ("slots","tiles","zooms"):
@@ -757,7 +856,8 @@ def remap(projpath,brollpath):
             keepi.append(dict(it,a=round(a,3),b=round(b,3)))
         B[key]=keepi
     if B.get("hook"): B["hook"]["a"]=round(mp(B["hook"]["a"])[0],3); B["hook"]["b"]=round(mp(B["hook"]["b"])[0],3)
-    if B.get("hookText"): B["hookText"]["a"]=round(mp(B["hookText"]["a"])[0],3); B["hookText"]["b"]=round(mp(B["hookText"]["b"])[0],3)
+    for k in ("hookText","endText"):
+        if B.get(k): B[k]["a"]=round(mp(B[k]["a"])[0],3); B[k]["b"]=round(mp(B[k]["b"])[0],3)
     acc=[]
     for x in B.get("accents",[]):   # accent words (2026-11-10)
         a_,_=mp(x["a"]); b_,_=mp(x["b"])
@@ -818,6 +918,17 @@ def capsync(brollpath,clean,oldkeep):
         elif op=="insert":
             for j in range(j1,j2):
                 if near(H[j]["s"],H[j]["e"]): add.append({"w":H[j]["w"],"s":round(H[j]["s"],3),"e":round(H[j]["e"],3)})
+    # double-check each change with a short transcription of just that spot: the whole-file pass can skip a stretch (1108-5,
+    # 2026-12-04: it heard nothing from 0:16 to 0:20, so "I not just take, but ... a relationship, my attention" was dropped)
+    import soundfile as sf
+    with tempfile.TemporaryDirectory() as td:
+        sh(["ffmpeg","-v","error","-y","-i",clean,"-vn","-ac","1","-ar","16000",f"{td}/a.wav"]); AU,sr=sf.read(f"{td}/a.wav",dtype="float32")
+        def local(a,b):
+            a=max(0,a-1.5); sf.write(f"{td}/w.wav",AU[int(a*sr):int((b+1.5)*sr)],sr); return {nz(x["w"]) for x in asr_words(f"{td}/w.wav")[0]}
+        kept=[C[i]["w"] for i in drop if nz(C[i]["w"]) in local(C[i]["s"],C[i]["e"])]
+        drop={i for i in drop if nz(C[i]["w"]) not in local(C[i]["s"],C[i]["e"])}
+        add=[w for w in add if nz(w["w"]) in local(w["s"],w["e"])]
+    if kept: print("captions kept after a second listen (the whole-file transcript had missed them):",kept)
     if not drop and not add: print(f"captions match what she says at the {len(ch)} changed joins"); return
     B["words"]=sorted([w for i,w in enumerate(C) if i not in drop]+add,key=lambda w:w["s"]); W_(brollpath,B)
     print("captions fixed at changed joins: removed",[C[i]["w"] for i in sorted(drop)] or "none","added",[w["w"] for w in add] or "none")

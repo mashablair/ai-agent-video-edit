@@ -7,6 +7,9 @@
    moves them when they still sit on the old cut (e.g. after an edit in the old Cut Editor).
 2. Re-plan the sound effects for the current visuals (glorious.py sfx), render the Glorious video (glorious.py plan/chunk/assemble) and deliver Videos/NAME/NAME_glorious_vN.mp4.
 3. The cover video (NAME_glorious_vN_cover.mp4, the file she posts) is rebuilt with the thumbnail picked in the broll project's "thumb".
+   If she set one in the Video Editor's Thumbnail tab ("thumbEdit", not yet made = differs from "thumbRendered"), thumbnail.py --spec makes it first
+   (next NAME_thumb_vN_1.jpg) and it becomes "thumb". When nothing but the thumbnail changed (cuts unchanged, visuals the same as at the last render:
+   "renderedSig"), the Glorious video is not re-rendered: only the thumbnail and the cover are made (2026-12-08).
 4. Superseded versions (old covers too) go to _agent/tmp/superseded/, the usage-log line in CATALOG.md is refreshed, and a contact
    sheet (one frame per B-roll slot plus a few on her face) is written to the work dir for checking.
 Work dirs: ~/vp/NAME_cut and ~/vp/NAME_g, one per video, emptied at the start of each render (no stale chunks or hook masks)."""
@@ -60,6 +63,21 @@ def prune(dry=False):
         for f in (fs if c=="gone" else fs[:-1]):
             print(f"  {'would delete' if dry else 'deleted'} superseded {f}" + (" (its video folder is gone)" if c=="gone" else ""))
             if not dry: os.remove(f"{T}/{f}")
+VOLATILE={"status","savedAt","rendered","thumb","thumbEdit","thumbRendered","renderedSig","sfx"}
+def _norm(x):   # the editor (JS) writes 1 where Python wrote 1.0, and rounds differently
+    if isinstance(x,float): return int(x) if x==int(x) else round(x,4)
+    if isinstance(x,dict): return {k:_norm(v) for k,v in x.items()}
+    if isinstance(x,list): return [_norm(v) for v in x]
+    return x
+def vsig(B): return json.dumps(_norm({k:v for k,v in B.items() if k not in VOLATILE}),sort_keys=True,ensure_ascii=False)   # what the Glorious render depends on
+def make_thumb(name,D,BP,B):
+    """Her Thumbnail-tab settings -> a new thumbnail (never overwrites), stored as "thumb". Returns True if one was made."""
+    te=B.get("thumbEdit")
+    if not te or (te==B.get("thumbRendered") and B.get("thumb") and os.path.isfile(os.path.join(VID,B["thumb"]))): return False
+    out=run(f"{AG}/thumbnail.py",name,"--spec",json.dumps(te,ensure_ascii=False),quiet=True)
+    th=[l[6:] for l in out.splitlines() if l.startswith("THUMB ")][-1]
+    B=J(BP); B["thumb"]=os.path.relpath(th,VID); B["thumbRendered"]=te; json.dump(B,open(BP,"w"),indent=1)
+    print("  thumbnail from the Thumbnail tab:",os.path.relpath(th,VID)); return True
 def fresh(wd):   # the same folder every time (was timestamped and piled up in ~/vp), emptied so nothing stale is reused
     shutil.rmtree(wd,ignore_errors=True); os.makedirs(wd); return wd
 
@@ -97,6 +115,15 @@ def main(name,dry=False):
         json.dump(B,open(BP,"w"),indent=1)
         print(" ",run(POL,"capsync",BP,new,f"{wd}/oldkeep.json",quiet=True).strip().splitlines()[-1])   # listen: caption words at the new joins
         if old!=new: retire(old)
+    if not cut_changed and B.get("renderedSig")==vsig(B) and B.get("rendered") and os.path.isfile(os.path.join(VID,B["rendered"])):
+        print("== thumbnail only (cuts and visuals unchanged: the Glorious video is kept) ==")
+        if not make_thumb(name,D,BP,B): print("  nothing changed"); B=J(BP); B["status"]="rendered"; json.dump(B,open(BP,"w"),indent=1); return
+        B=J(BP); vid=os.path.join(VID,B["rendered"]); olds=glob.glob(vid[:-4]+"_cover*.mp4")
+        newc=run(f"{AG}/cover.py",vid,os.path.join(VID,B["thumb"]),quiet=True).strip().splitlines()[0]
+        print("  delivered",os.path.relpath(newc,VID),"(starts on",os.path.basename(B["thumb"])+")")
+        for f in olds:
+            if os.path.abspath(f)!=os.path.abspath(newc): retire(f)
+        B["status"]="rendered"; json.dump(B,open(BP,"w"),indent=1); prune(); return
     print("== visuals ==")
     # sounds follow her B-roll/accent/zoom edits (the editor has no Sounds controls, so cues went stale: 1108-1, 2026-11-16)
     if (B.get("sfx") or {}).get("enabled",True): run(GLO,"sfx",BP,quiet=True); print("  sound effects re-planned:",len(J(BP)["sfx"]["cues"]),"cues")
@@ -108,13 +135,14 @@ def main(name,dry=False):
     if not m or m.group(1)!=m.group(2): sys.exit("glorious frame count mismatch")
     B=J(BP); new=nextv(D,f"{name}_glorious"); old=os.path.join(VID,B["rendered"]) if B.get("rendered") else None
     shutil.copy(f"{wd}/final.mp4",new); print("  delivered",os.path.relpath(new,VID))
-    B["status"]="rendered"; B["rendered"]=os.path.relpath(new,VID); json.dump(B,open(BP,"w"),indent=1)
+    B["status"]="rendered"; B["rendered"]=os.path.relpath(new,VID); B["renderedSig"]=vsig(B); json.dump(B,open(BP,"w"),indent=1)
     C=J(CP)
     if C.get("status")=="edited" and same(C["keep"],C.get("renderedKeep")) and (C.get("noise") or {}).get("level","standard")==C.get("renderedNoise","standard"): C["status"]="rendered"; json.dump(C,open(CP,"w"))
     if old and old!=new:
         for f in glob.glob(old[:-4]+"_cover*.mp4"): retire(f)
         retire(old)
     # the file she posts always starts on the thumbnail (her rule, 2026-11-13): rebuild the cover video with the picked one
+    make_thumb(name,D,BP,B); B=J(BP)
     th=os.path.join(VID,B["thumb"]) if B.get("thumb") else None
     if th and os.path.isfile(th): print("  delivered",os.path.relpath(run(f"{AG}/cover.py",new,th,quiet=True).strip().splitlines()[0],VID),"(starts on",os.path.basename(th)+")")
     else: print("  NO COVER: no thumbnail picked for this video yet (broll project \"thumb\"); make one with the glorious-thumbnail step")

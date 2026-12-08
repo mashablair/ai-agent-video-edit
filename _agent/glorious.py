@@ -5,6 +5,7 @@ Captions: Inter Tight Bold #FCFCFC, no outline/shadow/box, centered, <=2 lines, 
  NEGATIVE mode: the letters show the inverted picture), serif (Instrument Serif Italic), script (yellow brush script),
  yellow (mustard Inter Tight Bold), num (accent Inter Tight Bold for prices, years and percents; see "numbers").
 Hook text (project "hookText"): her hook sentence in a dark box in front of her for the first seconds (hookbox_png).
+End text (project "endText", 2026-12-01): same box at the end, a call to action ('Want my course? Comment "DATING"').
 Accent words (project "accents" + "accentStyle"): huge Inter Tight Black words behind her head (person cut-out on top) at
  big moments through the video. An old project's single "hook" word is read as one accent (legacy_hook).
 Visuals: B-roll slots with a slow push-in; slot options "headline" ("there" or "hot|COLD") and "reveal" (framed photo on a
@@ -68,9 +69,13 @@ def load(pp):
                 shadow=float(c.get("gShadow",0.003)),shadow_op=float(c.get("gShadowOpacity",0.5)),shadow_blur=float(c.get("gShadowBlur",0.006)),
                 cap_hook=hook_caps(p))
 def hook_caps(p):
-    """(a, b, y): captions move to y while the hook text shows (hookText.capY, set by placehook), so they never sit on the box."""
-    hb=dict(HBDEF,**(p.get("hookText") or {}))
-    return (hb["a"],hb["b"],float(hb["capY"])) if hb["enabled"] and hb["text"].strip() and hb.get("capY") is not None else None
+    """[(a, b, y)]: captions move to y while the hook text or the end text shows (their capY, set by placehook), so they
+    never sit on the box."""
+    out=[]
+    for k in BOXES:
+        hb=dict(HBDEF,**(p.get(k) or {}))
+        if hb["enabled"] and hb["text"].strip() and hb.get("capY") is not None: out.append((hb["a"],hb["b"],float(hb["capY"])))
+    return out
 
 # Hook text and accent words (2026-11-10). The hook is a sentence in a box, in front of her, for the first seconds
 # (project "hookText"); the big words behind her head are accents through the video (project "accents" = [{text,a,b}],
@@ -91,9 +96,13 @@ def legacy_hook(p):
 def accents(S):
     st=S["p"].get("accentStyle") or {}
     return [dict(ACCDEF,**st,**a) for a in S["p"].get("accents",[]) if a.get("text")]
-def hook_text(S):
-    hb=dict(HBDEF,**(S["p"].get("hookText") or {}))
+def hook_text(S,key="hookText"):
+    hb=dict(HBDEF,**(S["p"].get(key) or {}))
     return hb if hb["enabled"] and hb["text"].strip() else None
+# End text (2026-12-01, her 1124-4 request): a call to action over her last seconds ('Want my course? Comment "DATING"'),
+# project "endText" = same fields and renderer as hookText, with its own look (she may restyle it separately). It stays
+# on to the last frame when b reaches the end (no fade-out: Reels loop straight back to the hook).
+BOXES=("hookText","endText")
 
 # Spoken numbers -> digits. Only amounts with a clear unit change; anything unsure is listed for a human to read.
 UNITS={n:i for i,n in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())}
@@ -279,8 +288,8 @@ def layout(page,S,F):
     sp=GAP*em("small")
     on_b=any(b["a"]<=page[0]["s"]+0.05<b["b"] for b in S["broll"])
     cy=(S["cap_y_broll"] if on_b else S["cap_y"])*H
-    ch=S.get("cap_hook")
-    if ch and page[0]["s"]<ch[1] and page[-1]["e"]>ch[0]: cy=ch[2]*H   # under the hook text box while it shows
+    for ch in S.get("cap_hook") or []:
+        if page[0]["s"]<ch[1] and page[-1]["e"]>ch[0]: cy=ch[2]*H   # out of the hook / end text box's way while it shows
     fit=[]
     for r in rows:   # a single word wider than the padded frame shrinks to fit
         tot=sum(wlen(w,s)[0] for w,s in r)+sp*(len(r)-1); fit.append(min(1.0,maxw/tot))
@@ -555,16 +564,17 @@ def face_track(S,a,b,step=0.2):
 
 HB_SAFE=(0.11,0.80)   # keep the hook box under Instagram's top bar and above its name/caption area
 CAP_MAX=0.82          # lowest caption centre while the hook shows (below that Instagram's name and caption cover them)
-def place_hook(pp,dry=False):
+def place_hook(pp,dry=False,key="hookText"):
     """Put the hook text box where it covers no part of her face (Maria, 2026-11-10: it covered her chin): below her
     chin, or above her head when there's plenty of room there. Measured on the final framing (zooms included) over the
     whole time the box shows. If the captions would touch the box, they move just below it while it shows (capY), and go
     back to their usual height after. Also stores the measurements (hookText.place) so the editor re-places the box the
     same way when she switches option or changes the size."""
-    P=json.load(open(pp)); S=load(pp); hb=hook_text(S)
-    if not hb: print("no hook text"); return
+    P=json.load(open(pp)); S=load(pp); hb=hook_text(S,key); nm="hook text" if key=="hookText" else "end text"
+    if not hb: print("no",nm); return
+    if (P.get(key) or {}).get("auto") is False and "--force" not in sys.argv: print(f"{nm}: placed by hand in the editor (auto off); left as is (--force to re-place)"); return
     W,H=S["W"],S["H"]; tr=face_track(S,hb["a"],hb["b"])
-    if not tr: print("no face found while the hook shows; left as is"); return
+    if not tr: print(f"no face found while the {nm} shows; left as is"); return
     # a detection only counts when a neighbouring sample agrees (one-frame misdetections, e.g. 1108-1 at 0.4 s, chin 0.78)
     ok=[r for k,r in enumerate(tr) if any(abs(q[2]-r[2])<0.04 and abs(q[1]-r[1])<0.06 and abs(q[0]-r[0])<0.45 for q in tr[max(0,k-2):k]+tr[k+1:k+3])] or tr
     top=min(r[1] for r in ok); chin=max(r[2] for r in ok)
@@ -579,10 +589,10 @@ def place_hook(pp,dry=False):
         hookbox_png(S,os.path.join(td,"b.png"),hb); from PIL import Image
         bb=Image.open(os.path.join(td,"b.png")).getchannel("A").getbbox(); bh=(bb[3]-bb[1])/H
     y,capY,where=hook_spot(pl,bh)
-    print(f"face over {len(tr)} frames: head top {top:.3f}, chin {chin:.3f}; box {bh:.3f} tall -> {where}, centre y {y:.3f}"
+    print(f"{nm}: face over {len(tr)} frames: head top {top:.3f}, chin {chin:.3f}; box {bh:.3f} tall -> {where}, centre y {y:.3f}"
           +(f"; captions move to {capY:.3f} while it shows" if capY is not None else "; captions stay put"))
     if dry: return
-    P.setdefault("hookText",{}).update(y=y,capY=capY,place=pl,auto=True); json.dump(P,open(pp,"w"),indent=1)
+    P.setdefault(key,{}).update(y=y,capY=capY,place=pl,auto=True); json.dump(P,open(pp,"w"),indent=1)
 
 def place_accents(pp,dry=False):
     """Accent words just above her head with the head covering their bottom slightly (Maria, 2026-11-11: in 1108-9 they sat
@@ -803,13 +813,15 @@ def chunk(pp,wd,n):
         if hk.get("style","neg")=="neg": f.append(f"[{q}v]negate[{q}f]")
         else: f.append(f"[{q}v]drawbox=c={'#FCFCFC' if hk.get('style')=='white' else hk.get('color','#FFFFFF')}:t=fill[{q}f]")
         f+=[f"[{q}f][{q}hm]alphamerge[{q}w]",f"[{q}b][{q}w]overlay=eof_action=pass:shortest=0[{q}o]"]; last=f"{q}o"
-    hb=hook_text(S)
-    if hb and hb["a"]<t1 and hb["b"]>t0:   # hook text box in front of her, fades in (unless it starts the video) and out by b
-        cp=os.path.join(wd,"hookbox.png"); hookbox_png(S,cp,hb); a_,b_=hb["a"],hb["b"]
+    for bi,key in enumerate(BOXES):   # hook text / end text box in front of her, fades in (unless it starts the video) and out by b (unless it runs to the end)
+        hb=hook_text(S,key)
+        if not (hb and hb["a"]<t1 and hb["b"]>t0): continue
+        cp=os.path.join(wd,f"box_{key}.png"); hookbox_png(S,cp,hb); a_,b_=hb["a"],hb["b"]
         inputs+=["-loop","1","-framerate",str(fps),"-t",f"{D+0.1:.3f}","-i",cp]
         fin=f",fade=t=in:st={a_:.3f}:d=0.25:alpha=1" if a_>0.01 else ""
-        f+=[f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.6f}/TB{fin},fade=t=out:st={b_-0.3:.3f}:d=0.3:alpha=1[hbox]",
-            f"[{last}][hbox]overlay=enable='between(t,{a_:.3f},{b_:.3f})':eof_action=pass[hbo]"]; last="hbo"; k+=1
+        fout=f",fade=t=out:st={b_-0.3:.3f}:d=0.3:alpha=1" if b_<S["dur"]-0.1 else ""
+        f+=[f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.6f}/TB{fin}{fout}[hbox{bi}]",
+            f"[{last}][hbox{bi}]overlay=enable='between(t,{a_:.3f},{b_+0.05:.3f})':eof_action=pass[hbo{bi}]"]; last=f"hbo{bi}"; k+=1
     if S.get("_flashes"):
         inputs+=["-f","lavfi","-t",f"{D+0.1:.3f}","-i",f"color=white@0.55:s={W}x{H}:r={fps},format=rgba"]
         en="+".join(f"between(t,{x:.3f},{x+0.066:.3f})" for x in S["_flashes"])
@@ -854,6 +866,8 @@ def sfx_auto(pp,dry=False):
         if sl["a"]-prev>0.2: C.append((sl["a"],"whoosh_soft",0.20,f"B-roll {sl['clip']}",1))
         prev=sl["b"]
     for tl in S["tiles"]: C.append((tl["a"]+0.1,"pop",0.30,f"card {tl.get('text','')}",3))
+    et=hook_text(S,"endText")
+    if et: C.append((et["a"]+0.15,"ding",0.22,"end text",4))
     for w in S["words"]:
         if w.get("emph")=="num" and "$" in w["w"]: C.append((w["s"],"kaching",0.22,f"money {w['w']}",3))
         if re.match(r'^["\u201c][^"\u201d]+["\u201d]',w["w"]): C.append((w["s"]+0.1,"ding",0.22,f"comment keyword {w['w']}",4))
@@ -884,10 +898,12 @@ def assemble(pp,wd,out):
     print("assembled",out,"frames",nf,"expected",round(S["dur"]*S["fps"]/SP),f"(speed {SP}x)")
 
 def sheet(pp,video,out):
-    """Contact sheet for checking a render by eye: the hook text, every accent word, the middle of every B-roll slot, every card, and her face across the video (time on each frame)."""
+    """Contact sheet for checking a render by eye: the hook text, the end text, every accent word, the middle of every B-roll slot, every card, and her face across the video (time on each frame)."""
     p=json.load(open(pp)); legacy_hook(p); d=p.get("duration") or float(subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",video],capture_output=True,text=True).stdout)
     sp=float(p.get("speed",1.0) or 1.0)
     ts={0.6}|{round((s["a"]+s["b"])/2,2) for s in p.get("slots",[])}|{round(t["a"]+1.2,2) for t in p.get("tiles",[])}|{round(a["a"]+0.8,2) for a in p.get("accents",[])}|{round(d*f,2) for f in (0.2,0.45,0.7,0.95)}
+    et=p.get("endText") or {}
+    if et.get("enabled") and (et.get("text") or "").strip(): ts|={round(et["a"]+0.8,2),round(min(d-0.1,et["b"]-0.2),2)}   # the end text
     ts=sorted(t for t in ts if t<d)[:40]; tmp=out+"_f"; os.makedirs(tmp,exist_ok=True)
     for i,t in enumerate(ts):
         subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{t/sp:.2f}","-i",video,"-frames:v","1","-vf",f"scale=216:-1,drawtext=text='{t}':x=5:y=5:fontsize=20:fontcolor=yellow",f"{tmp}/f_{i:02d}.jpg"])
@@ -904,8 +920,10 @@ if __name__=="__main__":
         print("chunks",len(spans(S)))
     elif cmd=="chunk": chunk(pp,sys.argv[3],int(sys.argv[4]))
     elif cmd=="hookbox":   # glorious.py hookbox PROJECT OUT.png: the hook text box alone, for checking by eye
-        S=load(pp); hb=hook_text(S); hookbox_png(S,sys.argv[3],hb) if hb else print("no hook text in this project")
-    elif cmd=="placehook": place_hook(pp,"--dry" in sys.argv); place_accents(pp,"--dry" in sys.argv)
+        key="endText" if "--end" in sys.argv else "hookText"   # --end: the end text box
+        S=load(pp); hb=hook_text(S,key); hookbox_png(S,sys.argv[3],hb) if hb else print("no",key,"in this project")
+    elif cmd=="placehook":   # hook text, end text and accent words
+        place_hook(pp,"--dry" in sys.argv); place_hook(pp,"--dry" in sys.argv,"endText"); place_accents(pp,"--dry" in sys.argv)
     elif cmd=="placeaccents": place_accents(pp,"--dry" in sys.argv)
     elif cmd=="sfx": sfx_auto(pp,"--dry" in sys.argv)
     elif cmd=="autozoom":   # plan the zooms (approved Oct 21: Captions-style framing changes every ~1.5s + whips)
