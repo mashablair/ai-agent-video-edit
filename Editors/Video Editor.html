@@ -1042,7 +1042,8 @@ function dragY(e,get,set,redraw){ // drag a hook / accent layer up or down on th
   el.setPointerCapture(e.pointerId);beginEdit();
   el.onpointermove=ev=>{set(Math.round(Math.max(.04,Math.min(.92,o.y+(ev.clientY-o.cy)/st.height))*1000)/1000);S.dirty=true;redraw()};
   el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;endEdit();setStatus();if(S.tab==='hook')renderHookPanel()}}
-$('#hookBox').onpointerdown=e=>dragY(e,()=>accStyle().y,v=>{S.proj.accentStyle=Object.assign({},S.proj.accentStyle,{y:v})},()=>drawHook(main.currentTime));
+$('#hookBox').onpointerdown=e=>{const cur=()=>(S.proj.accents||[]).find(x=>x.text&&main.currentTime>=x.a&&main.currentTime<=x.b+0.35);   // a word placed on its own (y of its own) moves alone
+  dragY(e,()=>{const c=cur();return c&&c.y!=null?c.y:accStyle().y},v=>{const c=cur();if(c&&c.y!=null)c.y=v;else S.proj.accentStyle=Object.assign({},S.proj.accentStyle,{y:v})},()=>drawHook(main.currentTime))};
 for(const [id,k] of [['#hbHit','hookText'],['#ebHit','endText']])$(id).onpointerdown=e=>dragY(e,()=>hbox(k).y,v=>{S.proj[k]=Object.assign(hbox(k),{y:v,auto:false})},()=>drawHookText(main.currentTime));
 $('#capBox').onpointerdown=e=>{
   if(!S.proj)return;e.preventDefault();const box=e.currentTarget,st=$('#stage').getBoundingClientRect(),c=cfg();

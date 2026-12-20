@@ -95,7 +95,7 @@ def legacy_hook(p):
         p["accentStyle"]={k:v for k,v in hk.items() if k not in ("enabled","text","a","b")}
 def accents(S):
     st=S["p"].get("accentStyle") or {}
-    return [dict(ACCDEF,**st,**a) for a in S["p"].get("accents",[]) if a.get("text")]
+    return [dict(ACCDEF,**{**st,**a}) for a in S["p"].get("accents",[]) if a.get("text")]   # an accent's own y/size wins (place_accents, 2026-12-19)
 def hook_text(S,key="hookText"):
     hb=dict(HBDEF,**(S["p"].get(key) or {}))
     return hb if hb["enabled"] and hb["text"].strip() else None
@@ -596,32 +596,37 @@ def place_hook(pp,dry=False,key="hookText"):
 
 def place_accents(pp,dry=False):
     """Accent words just above her head with the head covering their bottom slightly (Maria, 2026-11-11: in 1108-9 they sat
-    too high; the shared y 0.085 had been set by eye for 1108-4's framing). Her head top is tracked while each accent shows
-    (framing is wide then), the 25th percentile over all of them is used (so most frames have the word touching her hair), and
-    the word's baseline goes a quarter of its letter height below it. Ink of Inter Tight Black: top = y - 0.40 em, baseline =
-    y + 0.41 em (measured). If the word would leave the frame (top under 3% of the height), the size shrinks to fit, down to
-    0.15 of the width; below that the head covers more of it. One shared y/size (accentStyle), so dragging in the editor still
-    moves them all."""
+    too high). Since 2026-12-19 EACH accent gets its own y (and size, if it must shrink): one shared y left some words
+    floating above her head in 1108-3, because she sits higher or lower from moment to moment. Her head top is tracked with
+    the person cut-out at 6 points while the accent shows (framing eases wide then); the 25th percentile is used (so most
+    frames have the word touching her hair), and the word's baseline goes a quarter of its letter height below it. Ink of
+    Inter Tight Black: top = y - 0.40 em, baseline = y + 0.41 em (measured). If the word would leave the frame (top under 3%
+    of the height), its size shrinks to fit, down to 0.15 of the width. accentStyle keeps the shared look (y = median)."""
     import numpy as np
     P=json.load(open(pp)); S=load(pp); A=accents(S)
     if not A: print("no accent words"); return
-    W,H=S["W"],S["H"]; tops=[]; sys.path.insert(0,HERE); import thumbnail as TH   # person cut-out (RVM), as for the accent masks
-    ay=H*float(S["p"].get("zoomAnchor",[0.5,0.5])[1])
-    for x in A:   # the face box can't see hair (estimates were off by up to 0.09 of the height between takes); the cut-out can
-        for t in (x["a"]+0.5,(x["a"]+x["b"])/2+0.2,x["b"]-0.1):
+    W,H=S["W"],S["H"]; sys.path.insert(0,HERE); import thumbnail as TH   # person cut-out (RVM), as for the accent masks
+    ay=H*float(S["p"].get("zoomAnchor",[0.5,0.5])[1]); st=dict(ACCDEF,**(P.get("accentStyle") or {})); base=float(st.get("size",0.24))
+    F=Fonts(FONTDIR); out=[]
+    for x,raw in zip(A,[a for a in P.get("accents",[]) if a.get("text")]):
+        tops=[]
+        for f in (0.15,0.3,0.45,0.6,0.75,0.9):   # the cut-out can see hair; the face box can't
+            t=x["a"]+0.3+f*max(0.2,x["b"]-x["a"]-0.3)
             if any(s_["a"]<=t<s_["b"] for s_ in S["broll"]): continue
             m=TH.matte(S["src"],t); h_,w_=m.shape; rows=np.where((m[:,int(w_*0.3):int(w_*0.7)]>0.5).any(1))[0]
             if len(rows): z=zoom_at(S,t); tops.append((ay+(rows[0]/h_*H-ay)*z)/H)
-    if not tops: print("her face isn't on screen during the accents; left as is"); return
-    top=float(np.percentile(tops,25)); st=dict(ACCDEF,**(P.get("accentStyle") or {})); size=float(st.get("size",0.24))
-    F=Fonts(FONTDIR); widest=max((hook_geom(S,F,dict(st,text=x["text"]))[1] for x in A))/W   # em after the fit-the-width rule
-    k=widest/size; em=size*k*W
-    y=top*H+0.25*0.81*em-0.41*em
-    if y-0.40*em<0.03*H:   # no room above her head: smaller, then more overlap
-        em2=max(0.15*W*k,(top*H-0.03*H)/(0.40+0.41-0.25*0.81)); size=round(size*em2/em,3); em=em2; y=max(top*H+0.25*0.81*em-0.41*em,0.03*H+0.40*em)
-    print(f"accents: her head top {top:.3f} (25th pct of {len(tops)} frames over {len(A)} words) -> y {y/H:.3f}, size {size:.3f}")
-    if dry: return
-    P["accentStyle"]=dict(P.get("accentStyle") or {},y=round(y/H,3),size=size); json.dump(P,open(pp,"w"),indent=1)
+        if not tops: print(f"  {x['text']!r}: her face isn't on screen; left as is"); continue
+        top=float(np.percentile(tops,25)); size=base
+        k=hook_geom(S,F,dict(st,text=x["text"],size=size))[1]/(size*W); em=size*k*W
+        y=top*H+0.25*0.81*em-0.41*em
+        if y-0.40*em<0.03*H:   # no room above her head: smaller, then more overlap
+            em2=max(0.15*W*k,(top*H-0.03*H)/(0.40+0.41-0.25*0.81)); size=round(size*em2/em,3); em=em2; y=max(top*H+0.25*0.81*em-0.41*em,0.03*H+0.40*em)
+        raw["y"]=round(y/H,3)
+        if abs(size-base)>1e-3: raw["size"]=size
+        else: raw.pop("size",None)
+        out.append(y/H); print(f"  {x['text']!r} at {x['a']:.1f}s: head top {top:.3f} ({len(tops)} frames) -> y {y/H:.3f}, size {size:.3f}")
+    if dry or not out: return
+    P["accentStyle"]=dict(P.get("accentStyle") or {},y=round(float(np.median(out)),3),size=base); json.dump(P,open(pp,"w"),indent=1)
 
 HB_TOP=0.085   # hook box top when it sits on top (her 1108-6 edit, 2026-11-20)
 def hook_spot(pl,bh,gap=0.03):
@@ -822,6 +827,20 @@ def chunk(pp,wd,n):
         fout=f",fade=t=out:st={b_-0.3:.3f}:d=0.3:alpha=1" if b_<S["dur"]-0.1 else ""
         f+=[f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.6f}/TB{fin}{fout}[hbox{bi}]",
             f"[{last}][hbox{bi}]overlay=enable='between(t,{a_:.3f},{b_+0.05:.3f})':eof_action=pass[hbo{bi}]"]; last=f"hbo{bi}"; k+=1
+    for ii,im in enumerate(S["p"].get("images") or []):   # picture overlays (2026-12-20, e.g. a comment screenshot): {src, a, b, x, y (centre, 0-1), w (fraction of width), pop}
+        a_,b_=float(im["a"]),float(im["b"])
+        if not (a_<t1 and b_>t0): continue
+        ip=im["src"] if os.path.isabs(im["src"]) else os.path.join(VID,im["src"])
+        tw=round(W*float(im.get("w",0.86))/2)*2; cx=W*float(im.get("x",0.5)); cy=H*float(im.get("y",0.5))
+        inputs+=["-loop","1","-framerate",str(fps),"-t",f"{D+0.1:.3f}","-i",ip]
+        if im.get("pop",True):   # pops in: 55% -> overshoot ~108% -> 100% over 0.4 s (ease-out-back)
+            u=f"min(max((t-{a_:.3f})/0.4,0),1)"; K=f"(0.55+0.45*(1+2.70158*pow({u}-1,3)+1.70158*pow({u}-1,2)))"
+            sc=f"scale=w='trunc({tw}*{K}/2)*2':h=-2:eval=frame"
+        else: sc=f"scale={tw}:-2"
+        fin=f",fade=t=in:st={a_:.3f}:d=0.12:alpha=1" if a_>0.01 or im.get("pop",True) else ""
+        fout=f",fade=t=out:st={b_-0.25:.3f}:d=0.25:alpha=1" if b_<S["dur"]-0.1 else ""
+        f+=[f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.6f}/TB,{sc}{fin}{fout}[img{ii}]",
+            f"[{last}][img{ii}]overlay=x='{cx:.1f}-w/2':y='{cy:.1f}-h/2':eval=frame:enable='between(t,{a_:.3f},{b_+0.05:.3f})':eof_action=pass[imo{ii}]"]; last=f"imo{ii}"; k+=1
     if S.get("_flashes"):
         inputs+=["-f","lavfi","-t",f"{D+0.1:.3f}","-i",f"color=white@0.55:s={W}x{H}:r={fps},format=rgba"]
         en="+".join(f"between(t,{x:.3f},{x+0.066:.3f})" for x in S["_flashes"])

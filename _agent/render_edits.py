@@ -81,6 +81,19 @@ def make_thumb(name,D,BP,B):
 def fresh(wd):   # the same folder every time (was timestamped and piled up in ~/vp), emptied so nothing stale is reused
     shutil.rmtree(wd,ignore_errors=True); os.makedirs(wd); return wd
 
+def dedupe_words(BP):
+    """Drop a caption word that repeats the word before it AND overlaps it in time: a copy, not a spoken double (a real
+    "but but" has two separate times). Re-cuts left "earn earn", "But But", "and and" on screen in 1002-1 (2026-12-18)."""
+    B=J(BP); W=B.get("words") or []; nz=lambda w: re.sub(r"[^a-z0-9]","",w.lower()); out=[]
+    for w in sorted(W,key=lambda w:w["s"]):
+        p=out[-1] if out else None
+        if p and nz(p["w"])==nz(w["w"]) and w["s"]<p["e"]-0.02:
+            if not p.get("emph") and w.get("emph"): p["emph"]=w["emph"]
+            p["e"]=max(p["e"],w["e"]); continue
+        out.append(w)
+    if len(out)<len(W):
+        B["words"]=out; json.dump(B,open(BP,"w"),indent=1); print(f"  caption words: removed {len(W)-len(out)} overlapping copies")
+
 def main(name,dry=False):
     m=[d for d in os.listdir(f"{VID}/Videos") if d==name or d.split(" ")[0]==name]   # "1108-4" or "1108-4 stop chasing"
     if len(m)!=1: sys.exit(f"no single video folder for {name!r} in Videos/: {m}")
@@ -125,6 +138,7 @@ def main(name,dry=False):
             if os.path.abspath(f)!=os.path.abspath(newc): retire(f)
         B["status"]="rendered"; json.dump(B,open(BP,"w"),indent=1); prune(); return
     print("== visuals ==")
+    dedupe_words(BP); B=J(BP)
     # sounds follow her B-roll/accent/zoom edits (the editor has no Sounds controls, so cues went stale: 1108-1, 2026-11-16)
     if (B.get("sfx") or {}).get("enabled",True): run(GLO,"sfx",BP,quiet=True); print("  sound effects re-planned:",len(J(BP)["sfx"]["cues"]),"cues")
     wd=fresh(f"{HOME}/vp/{name}_g")
