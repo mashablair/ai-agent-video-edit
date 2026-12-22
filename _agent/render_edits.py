@@ -159,12 +159,13 @@ def main(name,dry=False):
     make_thumb(name,D,BP,B); B=J(BP)
     th=os.path.join(VID,B["thumb"]) if B.get("thumb") else None
     if th and os.path.isfile(th): print("  delivered",os.path.relpath(run(f"{AG}/cover.py",new,th,quiet=True).strip().splitlines()[0],VID),"(starts on",os.path.basename(th)+")")
+    elif B.get("repost"): print("  no cover video: a repost keeps its Instagram cover (her rule, 2026-12-21); post",os.path.relpath(new,VID))
     else: print("  NO COVER: no thumbnail picked for this video yet (broll project \"thumb\"); make one with the glorious-thumbnail step")
     # usage log: replace this video's line, keep its topic
     txt=open(CAT).read() if os.path.isfile(CAT) else ""
     if txt and ("## Theme finder" not in txt or "## Usage log" not in txt):   # never rewrite a damaged catalog (it was cut down to the log on 2026-11-08)
         print("  USAGE LOG NOT UPDATED: CATALOG.md is missing its Theme finder or Usage log section; restore it first")
-    elif txt:
+    elif txt and not (B.get("repost") and not B["slots"]):   # a repost with no B-roll has nothing to log
         L=txt.rstrip("\n").split("\n"); clips=", ".join(s["clip"] for s in sorted(B["slots"],key=lambda s:s["a"]))
         stem=os.path.basename(B["video"])[:-4]; pat=re.compile(rf"^- (\d{{4}}-\d\d-\d\d), {re.escape(name)}(_clean\S*)? (\(.*?\)):")
         for i in range(len(L)-1,-1,-1):

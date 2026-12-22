@@ -67,7 +67,74 @@ def load(pp):
                 colors={"small":c.get("color","#FCFCFC"),"big":c.get("color","#FCFCFC"),"serif":c.get("color","#FCFCFC"),
                         "script":c.get("gScriptColor",YELLOW),"yellow":c.get("gYellowColor",MUSTARD),"num":c.get("gNumColor",NUMCOL)},outline=float(c.get("gOutline",0.003)) if c.get("gOutlineOn") else 0.0,outline_c=c.get("gOutlineColor","#000000"),
                 shadow=float(c.get("gShadow",0.003)),shadow_op=float(c.get("gShadowOpacity",0.5)),shadow_blur=float(c.get("gShadowBlur",0.006)),
-                cap_hook=hook_caps(p))
+                cap_hook=hook_caps(p),stk=stickers(p))
+# Stickers (2026-12-21, her request: pictures she adds in the Video Editor's Stickers tab, e.g. a screenshot of a comment).
+# project "stickers" = [{src, a, b, x, y (centre, 0-1), w (fraction of the frame width), ar (image height/width), anim:
+# pop|fade|slide|none, look: shadow|card|plain, caps: move|stay}]. The 1218-6 "images" list from 2026-12-20 is read too.
+# caps "move": while it shows, captions that would overlap it go just below it (or above it when there's no room below).
+STKDEF={"x":0.5,"y":0.62,"w":0.8,"ar":0.5,"anim":"pop","look":"shadow","caps":"move"}
+def stickers(p):
+    out=[]
+    for src,lst in (("stickers",p.get("stickers") or []),("images",p.get("images") or [])):
+        for st0 in lst:
+            st=dict(STKDEF,**st0)
+            if not st0.get("look"): st["look"]="plain" if src=="images" else "shadow"   # the 1218-6 screenshot has its own card + shadow
+            if not st0.get("ar"):
+                try:
+                    from PIL import Image; im=Image.open(st["src"] if os.path.isabs(st["src"]) else os.path.join(VID,st["src"])); st["ar"]=im.height/im.width
+                except Exception: pass
+            out.append(st)
+    return out
+def sticker_box(st,W,H):
+    """(top, bottom) of the sticker's picture as fractions of the height (the card border counts, the shadow doesn't)."""
+    tw=st["w"]*W
+    if st["look"]=="card": bd=max(4,round(0.028*tw)); h=(tw-2*bd)*st["ar"]+2*bd
+    else: h=tw*st["ar"]
+    return st["y"]-h/H/2, st["y"]+h/H/2
+def sticker_capy(st,W,H,cap_y):
+    if st.get("caps","move")!="move": return None
+    top,bot=sticker_box(st,W,H)
+    if cap_y+0.07<top or cap_y-0.07>bot: return None   # not in the way
+    if bot+0.06<=0.88: return round(bot+0.06,3)
+    if top-0.06>=0.12: return round(top-0.06,3)
+    return None
+def sticker_png(st,W,H,out,fps=30):
+    """The sticker as it's drawn (picture, plus a soft drop shadow or a rounded white card with a shadow), at its final pixel
+    size, centred in a transparent margin so x/y stay its centre. Returns {"w","h"}. An animated GIF (2026-12-21, her Stickers/gifs)
+    becomes one loop of frames at the video's fps, OUT with %04d in place of .png, and "loop" (seconds) is added."""
+    from PIL import Image,ImageSequence
+    im=Image.open(st["src"] if os.path.isabs(st["src"]) else os.path.join(VID,st["src"]))
+    if getattr(im,"n_frames",1)>1:
+        fr=[(f.convert("RGBA"),(f.info.get("duration") or 100 if (f.info.get("duration") or 0)>10 else 100)/1000) for f in ImageSequence.Iterator(im)]   # like browsers: <=10 ms counts as 100 ms
+        loop=sum(d for _,d in fr); n=max(1,round(loop*fps)); ends=[]; acc=0
+        for _,d in fr: acc+=d; ends.append(acc)
+        g=None; seq=out[:-4]+"_%04d.png"; cache={}
+        for j in range(n):
+            t=j/fps*loop/(n/fps); i=next((k for k,e in enumerate(ends) if t<e),len(fr)-1)
+            if i not in cache: cache[i]=_sticker_draw(fr[i][0],st,W)
+            g=cache[i]; g.save(seq%j)
+        return {"w":g.width,"h":g.height,"loop":n/fps,"seq":seq}
+    C=_sticker_draw(im.convert("RGBA"),st,W); C.save(out); return {"w":C.width,"h":C.height}
+
+def _sticker_draw(im,st,W):
+    from PIL import Image,ImageDraw,ImageFilter
+    tw=max(8,round(st["w"]*W)); look=st["look"]
+    if look=="card":
+        bd=max(4,round(0.028*tw)); r=round(0.05*tw); iw=tw-2*bd; ih=round(iw*im.height/im.width)
+        pic=im.resize((iw,ih),Image.LANCZOS); m=Image.new("L",(iw,ih),0); ImageDraw.Draw(m).rounded_rectangle((0,0,iw-1,ih-1),max(1,r-bd),fill=255)
+        from PIL import ImageChops; pic.putalpha(ImageChops.darker(pic.getchannel("A"),m))
+        body=Image.new("RGBA",(tw,ih+2*bd),(0,0,0,0)); ImageDraw.Draw(body).rounded_rectangle((0,0,tw-1,ih+2*bd-1),r,fill=(255,255,255,255)); body.alpha_composite(pic,(bd,bd))
+    else:
+        body=im.resize((tw,round(tw*im.height/im.width)),Image.LANCZOS)
+    if look in ("shadow","card"):
+        mg=round(0.06*tw); C=Image.new("RGBA",(body.width+2*mg,body.height+2*mg),(0,0,0,0))
+        sh=Image.new("RGBA",C.size,(0,0,0,0)); a=body.getchannel("A").point(lambda v: v*0.5)
+        sh.paste((0,0,0,255),(mg,mg+round(0.014*tw)),a); sh=sh.filter(ImageFilter.GaussianBlur(0.022*tw)); C.alpha_composite(sh); C.alpha_composite(body,(mg,mg))
+    else: C=body
+    if C.width%2: C=C.crop((0,0,C.width+1,C.height))
+    if C.height%2: C=C.crop((0,0,C.width,C.height+1))
+    return C
+
 def hook_caps(p):
     """[(a, b, y)]: captions move to y while the hook text or the end text shows (their capY, set by placehook), so they
     never sit on the box."""
@@ -290,6 +357,10 @@ def layout(page,S,F):
     cy=(S["cap_y_broll"] if on_b else S["cap_y"])*H
     for ch in S.get("cap_hook") or []:
         if page[0]["s"]<ch[1] and page[-1]["e"]>ch[0]: cy=ch[2]*H   # out of the hook / end text box's way while it shows
+    for st in S.get("stk") or []:   # then out of a sticker's way (from wherever they would sit)
+        if page[0]["s"]<st["b"] and page[-1]["e"]>st["a"]:
+            y=sticker_capy(st,W,H,cy/H)
+            if y is not None: cy=y*H
     fit=[]
     for r in rows:   # a single word wider than the padded frame shrinks to fit
         tot=sum(wlen(w,s)[0] for w,s in r)+sp*(len(r)-1); fit.append(min(1.0,maxw/tot))
@@ -590,7 +661,7 @@ def place_hook(pp,dry=False,key="hookText"):
     F=Fonts(FONTDIR); off=0.0   # how far a caption page reaches above its centre line (fraction of H)
     for a,b_,g in paginate(S,F):
         if g[0]["s"]<hb["b"] and g[-1]["e"]>hb["a"]:
-            for w,st,x,bl,e,fsp in layout(g,dict(S,cap_y=0,cap_y_broll=0,cap_hook=None),F): off=max(off,-(bl-0.78*e)/H)
+            for w,st,x,bl,e,fsp in layout(g,dict(S,cap_y=0,cap_y_broll=0,cap_hook=None,stk=None),F): off=max(off,-(bl-0.78*e)/H)
     pl={"top":round(top,4),"chin":round(chin,4),"capOff":round(off,4),"capNormal":S["cap_y"],
         "capB":S["cap_y_broll"] if any(s["a"]<hb["b"] and s["b"]>hb["a"] for s in S["broll"]) else None}
     import tempfile
@@ -836,20 +907,24 @@ def chunk(pp,wd,n):
         fout=f",fade=t=out:st={b_-0.3:.3f}:d=0.3:alpha=1" if b_<S["dur"]-0.1 else ""
         f+=[f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.6f}/TB{fin}{fout}[hbox{bi}]",
             f"[{last}][hbox{bi}]overlay=enable='between(t,{a_:.3f},{b_+0.05:.3f})':eof_action=pass[hbo{bi}]"]; last=f"hbo{bi}"; k+=1
-    for ii,im in enumerate(S["p"].get("images") or []):   # picture overlays (2026-12-20, e.g. a comment screenshot): {src, a, b, x, y (centre, 0-1), w (fraction of width), pop}
-        a_,b_=float(im["a"]),float(im["b"])
+    for ii,st in enumerate(stickers(S["p"])):   # stickers (2026-12-21, Video Editor Stickers tab): pictures over the video, see sticker_png
+        a_,b_=float(st["a"]),float(st["b"])
         if not (a_<t1 and b_>t0): continue
-        ip=im["src"] if os.path.isabs(im["src"]) else os.path.join(VID,im["src"])
-        tw=round(W*float(im.get("w",0.86))/2)*2; cx=W*float(im.get("x",0.5)); cy=H*float(im.get("y",0.5))
-        inputs+=["-loop","1","-framerate",str(fps),"-t",f"{D+0.1:.3f}","-i",ip]
-        if im.get("pop",True):   # pops in: 55% -> overshoot ~108% -> 100% over 0.4 s (ease-out-back)
+        sp=os.path.join(wd,f"sticker{ii}.png"); g=sticker_png(st,W,H,sp,fps); cx,cy=W*st["x"],H*st["y"]
+        if g.get("seq"):   # animated GIF: loop its frames, in phase with the sticker's start (same in every chunk)
+            ph=(max(t0,a_)-a_)%g["loop"]; sh_=max(0.0,a_-t0)
+            inputs+=["-stream_loop","-1","-framerate",str(fps),"-ss",f"{ph:.3f}","-t",f"{D+0.1:.3f}","-i",g["seq"]]
+        else: sh_=0.0; inputs+=["-loop","1","-framerate",str(fps),"-t",f"{D+0.1:.3f}","-i",sp]
+        an=st["anim"]; ox,oy="w/2","h/2"
+        if an=="pop":   # 55% -> overshoot ~108% -> 100% over 0.4 s (ease-out-back)
             u=f"min(max((t-{a_:.3f})/0.4,0),1)"; K=f"(0.55+0.45*(1+2.70158*pow({u}-1,3)+1.70158*pow({u}-1,2)))"
-            sc=f"scale=w='trunc({tw}*{K}/2)*2':h=-2:eval=frame"
-        else: sc=f"scale={tw}:-2"
-        fin=f",fade=t=in:st={a_:.3f}:d=0.12:alpha=1" if a_>0.01 or im.get("pop",True) else ""
-        fout=f",fade=t=out:st={b_-0.25:.3f}:d=0.25:alpha=1" if b_<S["dur"]-0.1 else ""
-        f+=[f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.6f}/TB,{sc}{fin}{fout}[img{ii}]",
-            f"[{last}][img{ii}]overlay=x='{cx:.1f}-w/2':y='{cy:.1f}-h/2':eval=frame:enable='between(t,{a_:.3f},{b_+0.05:.3f})':eof_action=pass[imo{ii}]"]; last=f"imo{ii}"; k+=1
+            sc=f",scale=w='trunc({g['w']}*{K}/2)*2':h=-2:eval=frame"
+        else: sc=""
+        if an=="slide": oy=f"h/2-{0.04*H:.1f}*(1-pow(1-min(max((t-{a_:.3f})/0.35,0),1),3))+{0.04*H:.1f}"
+        fin=f",fade=t=in:st={a_:.3f}:d={0.25 if an=='fade' else 0.2 if an=='slide' else 0.12}:alpha=1" if an!="none" else ""
+        fout=f",fade=t=out:st={b_-0.25:.3f}:d=0.25:alpha=1" if an!="none" and b_<S["dur"]-0.1 else ""
+        f+=[f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0+sh_:.6f}/TB{sc}{fin}{fout}[stk{ii}]",
+            f"[{last}][stk{ii}]overlay=x='{cx:.1f}-{ox}':y='{cy:.1f}-({oy})':eval=frame:enable='between(t,{a_:.3f},{b_+0.05:.3f})':eof_action=pass[stko{ii}]"]; last=f"stko{ii}"; k+=1
     if S.get("_flashes"):
         inputs+=["-f","lavfi","-t",f"{D+0.1:.3f}","-i",f"color=white@0.55:s={W}x{H}:r={fps},format=rgba"]
         en="+".join(f"between(t,{x:.3f},{x+0.066:.3f})" for x in S["_flashes"])
@@ -929,7 +1004,7 @@ def sheet(pp,video,out):
     """Contact sheet for checking a render by eye: the hook text, the end text, every accent word, the middle of every B-roll slot, every card, and her face across the video (time on each frame)."""
     p=json.load(open(pp)); legacy_hook(p); d=p.get("duration") or float(subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",video],capture_output=True,text=True).stdout)
     sp=float(p.get("speed",1.0) or 1.0)
-    ts={0.6}|{round((s["a"]+s["b"])/2,2) for s in p.get("slots",[])}|{round(t["a"]+1.2,2) for t in p.get("tiles",[])}|{round(a["a"]+0.8,2) for a in p.get("accents",[])}|{round(d*f,2) for f in (0.2,0.45,0.7,0.95)}
+    ts={0.6}|{round((s["a"]+s["b"])/2,2) for s in p.get("slots",[])}|{round(t["a"]+1.2,2) for t in p.get("tiles",[])}|{round(min(x["b"]-0.1,x["a"]+0.8),2) for x in (p.get("stickers") or [])+(p.get("images") or [])}|{round(a["a"]+0.8,2) for a in p.get("accents",[])}|{round(d*f,2) for f in (0.2,0.45,0.7,0.95)}
     et=p.get("endText") or {}
     if et.get("enabled") and (et.get("text") or "").strip(): ts|={round(et["a"]+0.8,2),round(min(d-0.1,et["b"]-0.2),2)}   # the end text
     ts=sorted(t for t in ts if t<d)[:40]; tmp=out+"_f"; os.makedirs(tmp,exist_ok=True)

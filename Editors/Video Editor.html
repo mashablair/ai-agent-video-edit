@@ -30,7 +30,7 @@ header .grow{flex:1;min-width:0}
 #status.dirty{color:var(--warn)}
 main{display:grid;grid-template-columns:minmax(0,1fr) var(--side,380px);min-height:0}
 #stageWrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;min-height:0}
-#stage{position:relative;height:100%;max-height:calc(100vh - 56px - 250px - 70px);aspect-ratio:9/16;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+#stage{position:relative;height:100%;max-height:calc(100vh - 56px - 280px - 70px);aspect-ratio:9/16;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
 #stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #ov{display:none}
 #mainWrap{position:absolute;inset:0;isolation:isolate}
@@ -96,6 +96,37 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side,380px);min-heig
 #marks{position:absolute;inset:0}
 #paneThumb{overflow:auto;padding:14px;display:none}
 #paneThumb.on{display:block}
+#paneStk{overflow:auto;padding:14px;display:none}
+#paneStk.on{display:block}
+#paneStk h4{margin:16px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+#paneStk .ctl{display:flex;align-items:center;gap:8px;margin:7px 0}
+#paneStk .ctl>label{width:78px;flex:none;color:var(--mute);font-size:13px}
+#paneStk .ctl input[type=number]{width:76px}
+#paneStk .seg button{border:0;border-radius:0;padding:5px 9px;font-size:12.5px}
+#paneStk .seg button.on{background:var(--accent);color:#111}
+.stkrow{display:flex;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;margin:5px 0;cursor:pointer;font-size:13px}
+.stkrow.on{border-color:var(--accent)}
+.stkrow img{width:64px;height:40px;object-fit:contain;background:#2a2e32;border-radius:6px;flex:none}
+#stkLibGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.stkcats{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.stkcats button{padding:2px 9px;font-size:12px}.stkcats button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.stklib{height:74px;background:#2a2e32;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:4px}
+.stklib:hover{border-color:var(--accent)}
+.stklib img{max-width:100%;max-height:100%}
+#stkLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.stk{position:absolute;box-sizing:border-box;transform-origin:50% 50%}
+.stk img{display:block;width:100%;height:100%;pointer-events:none;user-select:none}
+.stk.edit{pointer-events:auto;cursor:move;touch-action:none}
+.stk.sel{outline:2px dashed rgba(255,255,255,.9);outline-offset:3px}
+.stk.face{outline:2px solid #e0457b}
+.stk .rh{position:absolute;right:-9px;bottom:-9px;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--accent);cursor:nwse-resize}
+#stkGuide{position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(224,69,123,.9);display:none;pointer-events:none}
+#stkTrack{position:absolute;top:182px;left:0;right:0;height:26px;border-radius:6px;background:repeating-linear-gradient(90deg,#24282a 0 40px,#212426 40px 80px)}
+#stkTrack>span{position:absolute;left:8px;top:6px;font-size:11px;color:var(--mute);pointer-events:none}
+.sk{position:absolute;top:0;height:26px;border-radius:6px;background:#24555e;border:1px solid #5fb2c2;color:#fff;font-size:11px;line-height:24px;padding:0 10px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab}
+.sk.sel{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.sk .h{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize}
+.sk .h:hover,.sk.sel .h{background:rgba(255,255,255,.35)}
+.sk .h-l{left:0}.sk .h-r{right:0}
 #paneThumb h4{margin:16px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 #thCanvas{position:absolute;inset:0;width:100%;height:100%;display:none;z-index:20;cursor:grab;touch-action:none}
 #thCanvas.box{cursor:ns-resize}
@@ -183,7 +214,7 @@ aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-h
 footer{border-top:1px solid var(--line);background:var(--bg)}
 #tlTools{display:flex;align-items:center;gap:10px;padding:6px 16px;color:var(--mute);font-size:13px}
 #tlTools .grow{flex:1}
-#scroller{overflow-x:auto;overflow-y:hidden;position:relative;height:200px;padding-bottom:6px}
+#scroller{overflow-x:auto;overflow-y:hidden;position:relative;height:230px;padding-bottom:6px}
 #canvas{position:relative;height:100%;user-select:none}
 #ruler{position:absolute;top:0;left:0;right:0;height:24px;cursor:pointer;border-bottom:1px solid var(--line)}
 .tick{position:absolute;top:10px;width:1px;height:6px;background:#444}
@@ -243,6 +274,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
         <div id="hookBox" title="Drag up or down to move the accent words"></div>
         <canvas id="hookDeco"></canvas>
         <div id="tileBox"></div>
+        <div id="stkLayer"></div><div id="stkGuide"></div>
         <div id="flash"></div>
         <div id="badge"></div>
         <canvas id="thCanvas" title="Drag the picture to frame it · drag the text box up or down"></canvas>
@@ -258,7 +290,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     </section>
     <aside>
       <div id="sideGrip" title="Drag to make the panel wider or narrower (double-click to reset)"></div>
-      <div id="tabs"><button data-tab="cut">Cut</button><button data-tab="broll" class="on">B-roll</button><button data-tab="cap">Captions</button><button data-tab="hook">Hook &amp; end</button><button data-tab="thumb">Thumbnail</button></div>
+      <div id="tabs"><button data-tab="cut">Cut</button><button data-tab="broll" class="on">B-roll</button><button data-tab="cap">Captions</button><button data-tab="hook">Hook &amp; end</button><button data-tab="stk">Stickers</button><button data-tab="thumb">Thumbnail</button></div>
       <div id="paneCut"><div id="cutBan"></div><div id="cutHead"></div><div id="cutAct"></div><div id="cutText"></div>
         <div class="muted small" style="padding:8px 14px;border-top:1px solid var(--line)">Click a word to jump there. Drag across words to select. <kbd>⌫</kbd> cut · <kbd>R</kbd> restore · click a <span style="border-left:2px solid #5a6168;padding-left:3px">join</span> to shorten or lengthen its pause · click a <span style="color:#8fb3c9;font-weight:700;font-size:11px">· 0.7s</span> silence to trim it. Captions and B-roll move with your cuts.</div></div>
       <div class="pane on" id="paneBroll">
@@ -274,6 +306,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       </div>
       <div id="paneCap"></div>
       <div id="paneHook"></div>
+      <div id="paneStk"></div>
       <div id="paneThumb"></div>
     </aside>
   </main>
@@ -291,6 +324,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
         <div id="wordsTrack"></div>
         <div id="brollTrack" title="Double-click an empty spot to add B-roll"></div>
         <div id="faceTrack"><span>Your video</span><div id="marks"></div></div>
+        <div id="stkTrack" title="Stickers: drag one to move it, drag its edges to change how long it shows"><span>Stickers</span></div>
         <div id="playhead"></div>
       </div>
     </div>
@@ -512,7 +546,9 @@ async function start(){
 $('#projSel').onchange=async e=>{if(S.dirty&&!confirm('You have unsaved edits. Switch anyway?')){e.target.value=S.projFile;return}await loadProject(e.target.value)};
 async function loadProject(f){
   S.projFile=f;S.proj=JSON.parse(await (await S.vid.file(f)).text());
-  legacyHook(S.proj);S.proj.slots.sort((a,b)=>a.a-b.a);S.sel=null;S.undo=[];S.redo=[];S.dirty=false;S.wordSel=-1;S.capCache=null;
+  legacyHook(S.proj);S.proj.slots.sort((a,b)=>a.a-b.a);S.stkSel=null;
+  if(S.proj.images&&S.proj.images.length){S.proj.stickers=(S.proj.stickers||[]).concat(S.proj.images.map(x=>Object.assign({look:'plain',anim:x.pop===false?'none':'pop',caps:'move'},x)));delete S.proj.images}   // 1218-6's picture overlay (2026-12-20) becomes a sticker
+S.sel=null;S.undo=[];S.redo=[];S.dirty=false;S.wordSel=-1;S.capCache=null;
   S.proj.captions=Object.assign({},CAP_DEFAULT,S.defStyle||{},{enabled:false},S.proj.captions||{});
   $('#capTog').checked=!!S.proj.captions.enabled;
   const stem=S.proj.video.split('/').pop().replace(/\.[^.]+$/,'').replace(/\(\d+\)$/,'');
@@ -534,9 +570,9 @@ async function thumbURL(id){if(!S.thumbs[id]){try{S.thumbs[id]=URL.createObjectU
 /* ---------- state helpers ---------- */
 const slots=()=>S.proj?S.proj.slots:[];
 const dur=()=>S.proj?(S.proj.duration||main.duration||0):0;
-function snapshot(){return JSON.stringify({keep:S.keep,duration:S.proj.duration,slots:slots(),captions:S.proj.captions,words:S.proj.words,zooms:S.proj.zooms||[],tiles:S.proj.tiles||[],hookText:S.proj.hookText||null,endText:S.proj.endText||null,accents:S.proj.accents||[],accentStyle:S.proj.accentStyle||{},speed:S.proj.speed||1,thumbEdit:S.proj.thumbEdit||null})}
+function snapshot(){return JSON.stringify({keep:S.keep,duration:S.proj.duration,slots:slots(),captions:S.proj.captions,words:S.proj.words,zooms:S.proj.zooms||[],tiles:S.proj.tiles||[],hookText:S.proj.hookText||null,endText:S.proj.endText||null,accents:S.proj.accents||[],accentStyle:S.proj.accentStyle||{},speed:S.proj.speed||1,thumbEdit:S.proj.thumbEdit||null,stickers:S.proj.stickers||[]})}
 function pushUndo(){S.undo.push(snapshot());if(S.undo.length>200)S.undo.shift();S.redo=[]}
-function restore(js){const i=S.sel?slots().indexOf(S.sel):-1;const o=JSON.parse(js);if(o.keep&&!sameK(o.keep,S.keep)){S.keep=o.keep;S.proj.duration=o.duration;main.setKeep(S.keep,Math.min(main.currentTime,o.duration));S.csel=null;S.cjoin=null;S.cpause=null;finalStart()}S.proj.slots=o.slots;S.proj.captions=o.captions;S.proj.words=o.words;S.proj.zooms=o.zooms||[];S.proj.tiles=o.tiles||[];S.proj.hookText=o.hookText||undefined;S.proj.endText=o.endText||undefined;S.proj.accents=o.accents||[];S.proj.accentStyle=o.accentStyle||{};if(S.tab==='hook')renderHookPanel();if(o.thumbEdit)S.proj.thumbEdit=o.thumbEdit;else delete S.proj.thumbEdit;if(S.tab==='thumb'){renderThumbPanel();drawThumb()}if(o.speed&&o.speed!==1)S.proj.speed=o.speed;else delete S.proj.speed;applySpeed();
+function restore(js){const i=S.sel?slots().indexOf(S.sel):-1;const o=JSON.parse(js);if(o.keep&&!sameK(o.keep,S.keep)){S.keep=o.keep;S.proj.duration=o.duration;main.setKeep(S.keep,Math.min(main.currentTime,o.duration));S.csel=null;S.cjoin=null;S.cpause=null;finalStart()}S.proj.slots=o.slots;S.proj.captions=o.captions;S.proj.words=o.words;S.proj.zooms=o.zooms||[];S.proj.tiles=o.tiles||[];S.proj.hookText=o.hookText||undefined;S.proj.endText=o.endText||undefined;S.proj.accents=o.accents||[];S.proj.accentStyle=o.accentStyle||{};if(S.tab==='hook')renderHookPanel();S.proj.stickers=o.stickers||[];if(S.stkSel!=null&&!S.proj.stickers[S.stkSel])S.stkSel=null;$('#capBox').dataset.key='';$('#stkLayer').dataset.k='';if(S.tab==='stk')renderStkPanel();if(o.thumbEdit)S.proj.thumbEdit=o.thumbEdit;else delete S.proj.thumbEdit;if(S.tab==='thumb'){renderThumbPanel();drawThumb()}if(o.speed&&o.speed!==1)S.proj.speed=o.speed;else delete S.proj.speed;applySpeed();
   S.sel=S.proj.slots[i]||null;S.capCache=null;lastChunk=null;$('#capBox').dataset.key='';$('#capTog').checked=!!S.proj.captions.enabled;markDirty();renderCut();applyCapStyle();sync()}
 function beginEdit(){if(S.editing===null&&S.proj)S.editing=snapshot()}
 function endEdit(){if(S.editing!==null){const now=snapshot();if(now!==S.editing){S.undo.push(S.editing);S.redo=[]}S.editing=null;setStatus()}}
@@ -605,6 +641,7 @@ function renderTimeline(){
   if(eb.enabled&&eb.text.trim())mk+=`<div class="mk eb" data-mk="eb" style="left:${eb.a*pps}px;width:${Math.max(30,(eb.b-eb.a)*pps)}px" title="End text: ${escH(eb.text)}">End · ${escH(eb.text.replace(/[*|]/g,' '))}</div>`;
   (S.proj.accents||[]).forEach((x,i)=>mk+=`<div class="mk ac" data-mk="${i}" style="left:${x.a*pps}px;width:${Math.max(30,(x.b-x.a)*pps)}px" title="Accent word">${escH(x.text.replace(/\|/g,' '))}</div>`);
   $('#marks').innerHTML=mk;
+  renderStkTrack();
   $('#marks').querySelectorAll('.mk').forEach(el=>el.onclick=e=>{e.stopPropagation();const k=el.dataset.mk,it=k==='hb'?hbox():k==='eb'?hbox('endText'):S.proj.accents[+k];setTab('hook');seek(it.a+(k==='hb'||k==='eb'?1:0.8))});
   const cov=L.reduce((n,s)=>n+s.b-s.a,0);
   $('#cov').innerHTML=`B-roll <b style="color:var(--text)">${cov.toFixed(1)}s</b> of ${D.toFixed(1)}s · <b style="color:var(--text)">${Math.round(cov/(D||1)*100)}%</b> · ${L.length} clips`;
@@ -771,7 +808,7 @@ $('#wordsTrack').ondblclick=e=>{const w=e.target.closest('.w');if(!w)return;S.wo
   setTimeout(()=>{const i=$('#weText');if(i){i.focus();i.select()}},0)};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function setTab(t){S.tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  $('#paneBroll').classList.toggle('on',t==='broll');$('#paneCap').classList.toggle('on',t==='cap');$('#paneCut').classList.toggle('on',t==='cut');$('#paneHook').classList.toggle('on',t==='hook');$('#paneThumb').classList.toggle('on',t==='thumb');thShow(t==='thumb');if(t==='cap')renderCapPanel();if(t==='cut')renderCut();if(t==='hook')renderHookPanel()}
+  $('#paneBroll').classList.toggle('on',t==='broll');$('#paneCap').classList.toggle('on',t==='cap');$('#paneCut').classList.toggle('on',t==='cut');$('#paneHook').classList.toggle('on',t==='hook');$('#paneThumb').classList.toggle('on',t==='thumb');$('#paneStk').classList.toggle('on',t==='stk');thShow(t==='thumb');$('#stkLayer').dataset.k='';drawStickers(main.currentTime);if(t==='stk')renderStkPanel();if(t==='cap')renderCapPanel();if(t==='cut')renderCut();if(t==='hook')renderHookPanel()}
 
 /* ---------- playback & preview sync ---------- */
 function applySpeed(){const v=1; // test plays at 1x only
@@ -783,7 +820,7 @@ $('#playBtn').onclick=()=>main.paused?main.play():main.pause();
 main.onplay=()=>{$('#playBtn').textContent='❚❚';applySpeed()};main.onpause=()=>{$('#playBtn').textContent='▶';ov.pause();sync()};
 let ovFor=null;
 async function sync(){
-  if(!S.proj)return;const t=main.currentTime,s=slotAt(t);drawCaption(t);drawHL(s);drawZoom(t);drawTile(t);drawHook(t);drawHookText(t);
+  if(!S.proj)return;const t=main.currentTime,s=slotAt(t);drawCaption(t);drawHL(s);drawZoom(t);drawTile(t);drawStickers(t);drawHook(t);drawHookText(t);
   if(s&&S.clipMap[s.clip]){
     const want=(s.from||0)+(t-s.a);
     if(ovFor!==s.clip){ovFor=s.clip;try{ov.src=await clipURL(s.clip)}catch{toast('Missing clip file: '+s.clip);return}await new Promise(r=>{ov.onloadedmetadata=r;setTimeout(r,800)})}
@@ -869,7 +906,7 @@ function gloHTML(ch,sw){
 function gloDraw(t,ch){const box=$('#capBox'),st=$('#stage'),sw=st.clientWidth,sh=st.clientHeight,c=cfg();
   if(box.dataset.key!=='g'+ch.a){box.dataset.key='g'+ch.a;box.innerHTML=gloHTML(ch,sw);box.style.display='block';
     const t0=ch.words[0].s+0.05,onB=slots().some(s=>s.a<=t0&&t0<s.b);
-    box.style.left=(c.x*sw-box.offsetWidth/2)+'px';box.style.top=((hookCapY(ch)??(onB?c.yB:c.y))*sh-box.offsetHeight/2)+'px'}
+    box.style.left=(c.x*sw-box.offsetWidth/2)+'px';box.style.top=(capMoveY(ch,hookCapY(ch)??(onB?c.yB:c.y))*sh-box.offsetHeight/2)+'px'}
   box.querySelectorAll('.gw').forEach(el=>el.classList.toggle('on',t>=+el.dataset.s-0.04))}
 const WHIP=[1,0.951,0.805,0.369,0.147,0.065,0.027,0.005,0];
 const ss=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u)};
@@ -1335,7 +1372,7 @@ function remapVisuals(old,nw){const oo=koffs(old),on=koffs(nw),P=S.proj;
   for(const w of CW()){const mid=wmid(w);if(innew(mid)&&!inold(mid)){const s=r2c(Math.max(w.s,mid-0.3))[0],e=r2c(Math.min(w.e,mid+0.3))[0];
     words.push({w:w.w,s:r3(s),e:r3(Math.max(e,s+0.05))});added.push(w.w)}}
   P.words=words.sort((a,b)=>a.s-b.s);
-  for(const key of ['slots','tiles','zooms']){const out=[];
+  for(const key of ['slots','tiles','zooms','stickers']){const out=[];
     for(const it of (P[key]||[])){const [a,oka]=mp(it.a),[b0,okb]=mp(it.b);let b=b0;
       if(b-a<0.15){if(key!=='zooms')flags.push(`${it.clip||it.text||'card'} was on cut material and was removed`);continue}
       if(key==='slots'){const c=S.clipMap[it.clip];if(c)b=Math.min(b,a+c.len-(it.from||0))}
@@ -1373,7 +1410,7 @@ function renderCut(){if(!S.cut||S.tab!=='cut')return;
   $('#cutBan').style.display=S.rawOK?'none':'block';
   $('#cutBan').textContent=`Your raw video (${S.cut.src}) isn’t in the folder, so cut changes can’t be rendered. Put it back to edit cuts.`;
   $('#cutHead').innerHTML=`Length <b>${fmt(klen(K))}</b>${Math.abs(d)>0.005?` <span class="muted">(${d>0?'+':''}${d.toFixed(2)}s vs the rendered video)</span> <button id="cutReset" style="padding:2px 8px;margin-left:6px">Back to rendered cut</button>`:' <span class="muted">· same cut as the rendered video</span>'}`
-    +(S.cut.voices?`<span class="noise" style="margin-left:14px">Background noise: ${['off','standard','strong'].map(l=>`<button data-noise="${l}" title="${NOISE_TIP[l]}" class="${S.noise===l?'primary':''}" style="padding:2px 8px">${l[0].toUpperCase()+l.slice(1)}${S.cut.noise&&S.cut.noise.auto&&S.cut.noise.level===l?' <span class="muted" style="font-size:11px">auto</span>':''}</button>`).join('')}${S.noise!==(S.cut.renderedNoise||'standard')?' <span class="muted">(the video now has '+(S.cut.renderedNoise||'standard')+')</span>':''}</span>`:'');
+    +(S.cut.voices&&S.cut.voices.asis?`<span class="noise muted" style="margin-left:14px" title="A repost: your cuts keep the sound exactly as you posted it (no noise remover, no loudness change)">Sound: as posted</span>`:'')+(S.cut.voices&&!S.cut.voices.asis?`<span class="noise" style="margin-left:14px">Background noise: ${['off','standard','strong'].map(l=>`<button data-noise="${l}" title="${NOISE_TIP[l]}" class="${S.noise===l?'primary':''}" style="padding:2px 8px">${l[0].toUpperCase()+l.slice(1)}${S.cut.noise&&S.cut.noise.auto&&S.cut.noise.level===l?' <span class="muted" style="font-size:11px">auto</span>':''}</button>`).join('')}${S.noise!==(S.cut.renderedNoise||'standard')?' <span class="muted">(the video now has '+(S.cut.renderedNoise||'standard')+')</span>':''}</span>`:'');
   $('#cutHead').querySelectorAll('[data-noise]').forEach(b=>b.onclick=()=>setNoise(b.dataset.noise));
   if($('#cutReset'))$('#cutReset').onclick=backToRender;
   let a='';
@@ -1593,6 +1630,136 @@ $('#thFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   const path=thDir()+'/'+n;await thImage(path);beginEdit();thSet('image',path,false);Object.assign(S.proj.thumbEdit,{src:'image',zoom:1,cx:0.5,cy:0.5});endEdit();
   toast('Added '+n+' to the video’s folder.');renderThumbPanel()};
 
+
+/* ---------- stickers (2026-12-21, her request) ----------
+   Pictures over the video: a screenshot of a comment, a logo, an arrow. project.stickers = [{src, a, b, x, y (centre, 0-1),
+   w (fraction of the width), ar (image height/width), anim: pop|fade|slide|none, look: shadow|card|plain, caps: move|stay}].
+   The image is copied into Videos/<name>/editor files/stickers/; the library is Stickers/ at the top of her folder (any video; she drops her own images in it). glorious.py
+   draws them the same way (sticker_png) and moves the captions the same way (sticker_capy). */
+const STKDEF={x:0.5,y:0.62,w:0.8,ar:0.5,anim:'pop',look:'shadow',caps:'move'},STK_LIB='Stickers';
+const STK=()=>S.proj.stickers=S.proj.stickers||[],stkOf=st=>Object.assign({},STKDEF,st);
+const stkDir=()=>S.projFile.split('/').slice(0,3).join('/')+'/stickers';
+S.stkURL={};S.stkSel=null;
+async function stkURL(src){if(S.stkURL[src])return S.stkURL[src];try{return S.stkURL[src]=URL.createObjectURL(await S.vid.file(src))}catch{return null}}
+function stkBox(st){const tw=st.w*1080;let h;if(st.look==='card'){const bd=Math.max(4,Math.round(0.028*tw));h=(tw-2*bd)*st.ar+2*bd}else h=tw*st.ar;return[st.y-h/1920/2,st.y+h/1920/2]}
+function stkCapY(st,y0=cfg().y){if(st.caps!=='move')return null;const [top,bot]=stkBox(st);   // same rule as glorious.py sticker_capy
+  if(y0+0.07<top||y0-0.07>bot)return null;if(bot+0.06<=0.88)return r3(bot+0.06);if(top-0.06>=0.12)return r3(top-0.06);return null}
+const capMoveY=(ch,y)=>{for(const st0 of (S.proj.stickers||[])){const st=stkOf(st0);if(ch.words[0].s<st.b&&ch.words.at(-1).e>st.a){const v=stkCapY(st,y);if(v!=null)y=v}}return y};   // hook / end text move first, then stickers (same as glorious.py layout)
+function stkFace(st){const pl=(S.proj.hookText||{}).place;if(!pl||pl.top==null)return false;const [top,bot]=stkBox(st);return top<pl.chin-0.02&&bot>pl.top+0.04&&Math.abs(st.x-0.5)<st.w/2+0.12}
+function stkAnim(st,t){if(main.paused&&S.tab==='stk')return{k:1,o:1,dy:0};const u=t-st.a,an=st.anim;let k=1,o=1,dy=0;
+  if(an==='pop'){const v=Math.min(Math.max(u/0.4,0),1);k=0.55+0.45*(1+2.70158*Math.pow(v-1,3)+1.70158*Math.pow(v-1,2));o=Math.min(1,u/0.12)}
+  else if(an==='fade')o=Math.min(1,u/0.25);
+  else if(an==='slide'){const v=Math.min(Math.max(u/0.35,0),1);dy=0.04*Math.pow(1-v,3);o=Math.min(1,u/0.2)}
+  if(an!=='none'&&st.b<dur()-0.1)o=Math.min(o,(st.b-t)/0.25);return{k,o:Math.max(0,Math.min(1,o)),dy}}
+function drawStickers(t){const L=$('#stkLayer');if(!L)return;if(!S.proj){L.innerHTML='';L.dataset.k='';return}
+  const stg=$('#stage'),sw=stg.clientWidth,sh=stg.clientHeight,edit=S.tab==='stk';
+  const vis=STK().map((x,i)=>[stkOf(x),i]).filter(([x])=>t>=x.a&&t<x.b);
+  const key=vis.map(([x,i])=>i+':'+x.src+':'+x.look).join('|')+(edit?'e':'');
+  if(L.dataset.k!==key){L.dataset.k=key;L.innerHTML='';
+    for(const [x,i] of vis){const d=document.createElement('div');d.className='stk'+(edit?' edit':'');d.dataset.i=i;
+      const im=document.createElement('img');stkURL(x.src).then(u=>{if(u)im.src=u});d.appendChild(im);
+      if(edit){const h=document.createElement('div');h.className='rh';h.title='Drag to resize';d.appendChild(h)}
+      if(edit)d.onpointerdown=e=>stkDrag(e,i,d);L.appendChild(d)}}
+  L.querySelectorAll('.stk').forEach(d=>{const x=stkOf(STK()[+d.dataset.i]||{}),tw=x.w*sw,[top,bot]=stkBox(x),hh=(bot-top)*sh,a=stkAnim(x,t),im=d.firstChild;
+    Object.assign(d.style,{left:(x.x*sw-tw/2)+'px',top:(top*sh)+'px',width:tw+'px',height:hh+'px',opacity:a.o,transform:`translateY(${a.dy*sh}px) scale(${a.k})`});
+    if(x.look==='card'){const bd=Math.max(4,Math.round(0.028*x.w*1080))*sw/1080,r=0.05*tw;Object.assign(d.style,{background:'#fff',padding:bd+'px',borderRadius:r+'px',boxShadow:`0 ${0.014*tw}px ${0.045*tw}px rgba(0,0,0,.45)`,filter:''});im.style.borderRadius=Math.max(1,r-bd)+'px'}
+    else{Object.assign(d.style,{background:'none',padding:'0',borderRadius:'0',boxShadow:'none',filter:x.look==='shadow'?`drop-shadow(0 ${0.014*tw}px ${0.03*tw}px rgba(0,0,0,.5))`:''});im.style.borderRadius='0'}
+    const on=edit&&+d.dataset.i===S.stkSel;d.classList.toggle('sel',on);const rh=d.querySelector('.rh');if(rh)rh.style.display=on?'block':'none';
+    d.classList.toggle('face',edit&&stkFace(x))})}
+function stkChanged(){S.dirty=true;$('#capBox').dataset.key='';setStatus();drawStickers(main.currentTime);drawCaption(main.currentTime)}
+function stkDrag(e,i,el){if(e.button!==0)return;e.preventDefault();e.stopPropagation();main.pause();
+  if(S.stkSel!==i){S.stkSel=i;drawStickers(main.currentTime);renderStkTrack();renderStkPanel()}
+  const r=$('#stage').getBoundingClientRect(),s=STK()[i],resize=e.target.classList.contains('rh'),o={x:s.x,y:s.y,cx:e.clientX,cy:e.clientY};
+  beginEdit();el.setPointerCapture(e.pointerId);
+  el.onpointermove=ev=>{if(resize){s.w=r3(Math.max(0.1,Math.min(1,2*Math.abs(ev.clientX-(r.left+s.x*r.width))/r.width)))}
+    else{let x=o.x+(ev.clientX-o.cx)/r.width,y=o.y+(ev.clientY-o.cy)/r.height;const snap=Math.abs(x-0.5)<0.012;if(snap)x=0.5;$('#stkGuide').style.display=snap?'block':'none';
+      s.x=r3(Math.min(1,Math.max(0,x)));s.y=r3(Math.min(1,Math.max(0,y)))}
+    stkChanged()};
+  el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;$('#stkGuide').style.display='none';endEdit();stkChanged();renderStkPanel()}}
+function renderStkTrack(){const tr=$('#stkTrack');if(!tr||!S.proj)return;tr.querySelectorAll('.sk').forEach(x=>x.remove());
+  STK().forEach((x,i)=>{const el=document.createElement('div');el.className='sk'+(i===S.stkSel?' sel':'');el.style.left=x.a*S.pps+'px';el.style.width=Math.max(10,(x.b-x.a)*S.pps)+'px';
+    el.innerHTML=`${escH(x.src.split('/').pop())}<div class="h h-l"></div><div class="h h-r"></div>`;el.onpointerdown=e=>stkTDrag(e,i,el);tr.appendChild(el)})}
+$('#stkTrack').onclick=e=>{if(e.target.id==='stkTrack')seek(xToT(e.clientX))};
+function stkTDrag(e,i,el){if(e.button!==0)return;e.preventDefault();e.stopPropagation();const s=STK()[i];
+  S.stkSel=i;document.querySelectorAll('.sk').forEach(x=>x.classList.toggle('sel',x===el));if(S.tab!=='stk')setTab('stk');else{renderStkPanel();$('#stkLayer').dataset.k=''}
+  const mode=e.target.classList.contains('h-l')?'l':e.target.classList.contains('h-r')?'r':'m',o={a:s.a,b:s.b,x:e.clientX},len=o.b-o.a,D=dur(),before=snapshot();let moved=false;
+  el.setPointerCapture(e.pointerId);main.pause();
+  el.onpointermove=ev=>{const dx=(ev.clientX-o.x)/S.pps;if(!moved&&Math.abs(ev.clientX-o.x)<3)return;moved=true;
+    if(mode==='m'){const a=Math.max(0,Math.min(D-len,snapT(o.a+dx,'start')));s.a=r2(a);s.b=r2(a+len);seek(Math.min(s.b-0.05,s.a+0.6))}
+    else if(mode==='l'){s.a=r2(Math.max(0,Math.min(o.b-0.3,snapT(o.a+dx,'start'))));seek(s.a)}
+    else{s.b=r2(Math.min(D,Math.max(o.a+0.3,snapT(o.b+dx,'end'))));seek(Math.max(s.a,s.b-0.05))}
+    el.style.left=s.a*S.pps+'px';el.style.width=(s.b-s.a)*S.pps+'px'};
+  el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;if(moved){S.undo.push(before);S.redo=[];stkChanged();renderStkPanel()}else seek(Math.min(s.b-0.05,s.a+0.6))}}
+function delStk(){if(S.stkSel==null||!STK()[S.stkSel])return;pushUndo();STK().splice(S.stkSel,1);S.stkSel=null;$('#stkLayer').dataset.k='';stkChanged();renderStkTrack();renderStkPanel()}
+async function stkAdd(blob,name){if(!S.proj)return;
+  if(!S.vid.canWrite){toast('This browser can’t write into the folder, so it can’t add the picture. Use Chrome and connect the folder.',7000);return}
+  name=(name||'sticker.png').replace(/[\/\\:"'*|?<>]/g,'-');const dot=name.lastIndexOf('.'),b=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'.png';let n=b+ext,k=2;
+  while(await S.vid.has(stkDir()+'/'+n))n=`${b} ${k++}${ext}`;
+  try{await S.vid.write(stkDir()+'/'+n,blob)}catch(er){toast('Couldn’t copy the image: '+er.message,6000);return}
+  const src=stkDir()+'/'+n;let ar=0.5,opaque=false;try{const bm=await createImageBitmap(blob);ar=bm.height/bm.width;
+    try{const c=new OffscreenCanvas(bm.width,bm.height),g=c.getContext('2d');g.drawImage(bm,0,0);const W=bm.width-1,H=bm.height-1;opaque=[[0,0],[W,0],[0,H],[W,H]].every(([x,y])=>g.getImageData(x,y,1,1).data[3]>250)}catch{}bm.close()}catch{}
+  const t=r2(Math.min(main.currentTime,Math.max(0,dur()-0.5))),gif=/\.gif$/i.test(n),w=gif?(opaque?0.42:0.36):ar<0.8?0.82:ar<1.4?0.55:0.42,hh=w*1080*ar/1920,pl=(S.proj.hookText||{}).place;
+  let y=pl&&pl.chin?pl.chin+0.03+hh/2:0.62;y=Math.max(hh/2+0.02,Math.min(0.86-hh/2,y));
+  pushUndo();STK().push({src,a:t,b:r2(Math.min(dur(),t+3)),x:0.5,y:r3(y),w,ar:Math.round(ar*10000)/10000,anim:'pop',look:gif?(opaque?'card':'plain'):'shadow',caps:'move'});
+  S.stkSel=STK().length-1;if(S.tab!=='stk')setTab('stk');else renderStkPanel();$('#stkLayer').dataset.k='';renderStkTrack();stkChanged();
+  toast(`Added ${escH(n)} at ${fmt(t)} for 3 s. Drag it on the video to place it.`,4500)}
+async function stkAddPath(p){try{stkAdd(await S.vid.file(p),p.split('/').pop())}catch{toast('Couldn’t open '+escH(p),5000)}}
+document.addEventListener('paste',e=>{if(!S.proj||(e.target.matches&&e.target.matches('input,textarea')))return;
+  const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.type.startsWith('image/'));if(!it)return;e.preventDefault();
+  const d=new Date(),z=v=>String(v).padStart(2,'0');stkAdd(it.getAsFile(),`pasted ${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())}.png`)});
+$('#stage').addEventListener('dragover',e=>{if([...e.dataTransfer.items].some(i=>i.kind==='file')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+$('#stage').addEventListener('drop',e=>{const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();stkAdd(f,f.name)});
+async function renderStkPanel(){const el=$('#paneStk');if(!S.proj||S.tab!=='stk')return;
+  const L=STK(),i=S.stkSel,s=i!=null&&L[i]?stkOf(L[i]):null;
+  const isImg=n=>/\.(png|jpe?g|webp|gif)$/i.test(n),cats={};
+  try{const top=(await S.vid.list(STK_LIB)).filter(isImg).sort();if(top.length)cats['']=top}catch{}
+  try{for(const d of (await S.vid.dirs(STK_LIB)).filter(d=>!d.startsWith('.')&&!d.startsWith('_')).sort()){try{const f=(await S.vid.list(STK_LIB+'/'+d)).filter(isImg).sort();if(f.length)cats[d]=f.map(n=>d+'/'+n)}catch{}}}catch{}
+  const catName=d=>{if(d==='')return 'Other';const l=d.toLowerCase();if(l==='cta')return 'CTA';if(/^gifs?$/.test(l))return 'GIFs';const t=d.replace(/[-_ ]?gifs?$/i,'').replace(/[-_]+/g,' ');return t.charAt(0).toUpperCase()+t.slice(1)};
+  const ck=Object.keys(cats).sort((a,b)=>(a==='')-(b==='')||a.localeCompare(b));let cat=localStorage.getItem('stkCat')??'*';if(cat!=='*'&&!(cat in cats))cat='*';S.stkCat=cat;
+  const all=ck.flatMap(k=>cats[k]),lib=cat==='*'?all:cats[cat];
+  const seg=(id,opts,v)=>`<div class="seg" id="${id}">${opts.map(([k,l])=>`<button data-v="${k}"${v===k?' class="on"':''}>${l}</button>`).join('')}</div>`;
+  const warn=s?[stkFace(s)?'⚠ It may cover your face (judged from where your face sits during the hook). Move it lower or make it smaller.':'',
+    s.caps==='move'&&stkCapY(s)==null&&(()=>{const [a,b]=stkBox(s),y0=cfg().y;return !(y0+0.07<a||y0-0.07>b)})()?'⚠ No room to move the captions above or below it; they stay where they are.':''].filter(Boolean):[];
+  el.innerHTML=`<div class="row" style="flex-wrap:wrap;gap:8px"><button id="stkAddB" class="primary">+ Add sticker…</button><input type="file" id="stkFile" accept="image/*" style="display:none"></div>
+    <div class="muted small" style="margin-top:6px">Or paste a screenshot with <kbd>⌘V</kbd>, or drop an image on the video. It lands at the playhead for 3 s.</div>
+    <h4>In this video (${L.length})</h4>
+    <div id="stkList">${L.map((x,j)=>`<div class="stkrow${j===i?' on':''}" data-j="${j}"><img data-src="${escH(x.src)}"><div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(x.src.split('/').pop())}</div><div class="muted small">${fmt(x.a)}–${fmt(x.b)} · ${(x.b-x.a).toFixed(1)}s</div></div></div>`).join('')||'<div class="muted small">No stickers yet.</div>'}</div>
+    ${s?`<h4>Selected sticker</h4>
+    <div class="ctl"><label>Starts</label><input type="number" step="0.05" min="0" id="stkA" value="${s.a.toFixed(2)}"><button id="stkAP" title="Start it at the playhead">At playhead</button></div>
+    <div class="ctl"><label>Ends</label><input type="number" step="0.05" min="0" id="stkB" value="${s.b.toFixed(2)}"><button id="stkBP" title="End it at the playhead">At playhead</button><span class="muted small">${(s.b-s.a).toFixed(1)}s</span></div>
+    <div class="ctl"><label>Size</label><input type="range" id="stkW" min="0.1" max="1" step="0.005" value="${s.w}" style="flex:1"><span class="muted small" id="stkWO" style="width:36px">${Math.round(s.w*100)}%</span></div>
+    <div class="ctl"><label>Look</label>${seg('stkLook',[['shadow','Shadow'],['card','Rounded card'],['plain','Plain']],s.look)}</div>
+    <div class="ctl"><label>Animation</label>${seg('stkAnim',[['pop','Pop'],['fade','Fade'],['slide','Slide up'],['none','None']],s.anim)}</div>
+    <div class="ctl"><label>Captions</label>${seg('stkCaps',[['move','Move out of the way'],['stay','Stay put']],s.caps)}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px"><button id="stkPlay">▶ Preview</button><button id="stkCenter">Center</button><button id="stkSave" title="Keep a copy in the Stickers folder (in the category picked below) to use in other videos">Save to library</button><button class="danger" id="stkDel">Delete</button></div>
+    ${warn.map(w=>`<div class="small" style="color:var(--warn);margin-top:6px">${w}</div>`).join('')}`:''}
+    <h4>Library (${all.length})</h4>
+    ${ck.length>1?`<div class="stkcats">${[['*','All ('+all.length+')'],...ck.map(k=>[k,catName(k)+' ('+cats[k].length+')'])].map(([k,l])=>`<button data-c="${escH(k)}"${k===cat?' class="on"':''}>${escH(l)}</button>`).join('')}</div>`:''}
+    <div id="stkLibGrid">${lib.map(n=>`<div class="stklib" data-n="${escH(n)}" title="Add ${escH(n)} at the playhead"><img data-src="${escH(STK_LIB+'/'+n)}"></div>`).join('')}</div>
+    ${all.length?'':'<div class="muted small">Images in the Stickers folder (and its subfolders, one per category) show up here for every video.</div>'}
+    <div class="muted small" style="margin-top:12px">On the video: drag a sticker to move it (it snaps to the centre), drag its corner dot to resize. On the timeline’s Stickers row: drag it to move, drag its edges to change how long it shows. <kbd>⌫</kbd> deletes the selected sticker, <kbd>⌘Z</kbd> undoes.</div>`;
+  el.querySelectorAll('img[data-src]').forEach(async im=>{const u=await stkURL(im.dataset.src);if(u)im.src=u});
+  $('#stkAddB').onclick=()=>$('#stkFile').click();
+  $('#stkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)stkAdd(f,f.name)};
+  el.querySelectorAll('.stkrow').forEach(r=>r.onclick=()=>{S.stkSel=+r.dataset.j;const x=STK()[S.stkSel];seek(Math.min(x.b-0.05,x.a+0.6));$('#stkLayer').dataset.k='';renderStkTrack();renderStkPanel();sync()});
+  el.querySelectorAll('.stklib').forEach(d=>d.onclick=()=>stkAddPath(STK_LIB+'/'+d.dataset.n));
+  el.querySelectorAll('.stkcats button').forEach(b=>b.onclick=()=>{localStorage.setItem('stkCat',b.dataset.c);renderStkPanel()});
+  if(!s)return;const x=L[i];
+  const ed=fn=>{pushUndo();fn(x);stkChanged();renderStkTrack();renderStkPanel()};
+  $('#stkA').onchange=e=>ed(x=>{x.a=r2(Math.max(0,Math.min(+e.target.value,x.b-0.3)))});
+  $('#stkB').onchange=e=>ed(x=>{x.b=r2(Math.min(dur(),Math.max(+e.target.value,x.a+0.3)))});
+  $('#stkAP').onclick=()=>ed(x=>{const t=r2(main.currentTime);if(t<x.b-0.3)x.a=t;else{const l=x.b-x.a;x.a=t;x.b=r2(Math.min(dur(),t+l))}});
+  $('#stkBP').onclick=()=>ed(x=>{const t=r2(main.currentTime);if(t>x.a+0.3)x.b=t;else toast('Move the playhead after the sticker’s start first.')});
+  const w=$('#stkW');w.onpointerdown=beginEdit;w.oninput=()=>{x.w=+w.value;$('#stkWO').textContent=Math.round(x.w*100)+'%';stkChanged()};w.onchange=()=>{endEdit();renderStkPanel()};
+  for(const [id,k] of [['stkLook','look'],['stkAnim','anim'],['stkCaps','caps']])$('#'+id).querySelectorAll('button').forEach(b=>b.onclick=()=>ed(x=>{x[k]=b.dataset.v;$('#stkLayer').dataset.k=''}));
+  $('#stkCenter').onclick=()=>ed(x=>{x.x=0.5});
+  $('#stkPlay').onclick=()=>{seek(Math.max(0,x.a-0.6));S.playUntil=x.b+0.6;main.play()};
+  $('#stkDel').onclick=()=>delStk();
+  $('#stkSave').onclick=async()=>{const n=x.src.split('/').pop(),c=S.stkCat&&S.stkCat!=='*'?S.stkCat:'',dst=STK_LIB+'/'+(c?c+'/':'')+n;
+    if(await S.vid.has(dst)){toast(escH(n)+' is already in the library.');return}
+    try{await S.vid.write(dst,await S.vid.file(x.src));toast('Saved '+escH(n)+' to the library ('+(c?catName(c):'the Stickers folder')+').');renderStkPanel()}catch(er){toast('Couldn’t save it: '+er.message,6000)}};
+}
+
 /* ---------- save ---------- */
 // what the two project files on disk looked like when this video was opened: if Detailed cuts or a render by Claude changed them
 // since, saving this tab would quietly put back the old cuts (2026-11-11: nearly undid her silence work in 1108-9)
@@ -1626,6 +1793,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(e.target.blur)e.target.blur();select(null);S.csel=null;S.cjoin=null;S.cpause=null;renderCut();return}
   if(S.tab==='cut'&&S.csel&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();doCut();return}
   if(S.tab==='cut'&&S.csel&&e.key.toLowerCase()==='r'&&!mod){e.preventDefault();doRestore();return}
+  if(S.tab==='stk'&&S.stkSel!=null&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delStk();return}
   if((e.key==='Delete'||e.key==='Backspace')&&S.sel){e.preventDefault();delSel();return}
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const d=(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?0.5:0.1);
     if(S.sel){const s=S.sel,{lo,hi}=neighbors(s),len=s.b-s.a;const a=Math.max(lo,Math.min(s.a+d,hi-len));if(a!==s.a){pushUndo();s.a=r2(a);s.b=r2(a+len);markDirty();seek(s.a)}}

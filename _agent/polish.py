@@ -535,6 +535,7 @@ def noise_pick(fl):
 def noise_level(wd):
     """The noise level for this work dir: her choice (edits.json "noise", from the cut project) or the auto pick (saved in meta.json)."""
     E=J(f"{wd}/edits.json") if os.path.exists(f"{wd}/edits.json") else {}
+    if E.get("noise")=="asis": return "asis"   # a repost: her posted sound, untouched (see repost)
     if E.get("noise") in NOISE: return E["noise"]
     M=J(f"{wd}/meta.json")
     if "noise" not in M:
@@ -549,21 +550,25 @@ def voice(wd,level=None):
     """Studio voice on the WHOLE raw take, before cutting. The Cut Editor plays this same file, so the preview sounds like the render."""
     M=J(f"{wd}/meta.json"); level=level or noise_level(wd); out=f"{wd}/voice_{level}.wav"
     if os.path.exists(out) and os.path.getsize(out)>1000: return out
+    if level=="asis":   # repost: the posted sound as it is (music in stereo stays stereo), no filters at all
+        sh(["ffmpeg","-v","error","-y","-i",M["src"],"-vn","-ac","2","-ar","48000","-c:a","pcm_s16le",out]); return out
     rnn=RNN if os.path.exists(RNN) else f"{DEFAULT_TOOLS}/sh.rnnn"
     sh(["ffmpeg","-v","error","-y","-i",M["src"],"-vn","-af","aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono,"+STUDIO.format(nr=NOISE[level].format(rnn=rnn)),"-ar","48000","-c:a","pcm_s16le",out])
     return out
 
 def audio(wd):
-    M=J(f"{wd}/meta.json"); P=J(f"{wd}/plan.json"); v=voice(wd); f=[]
+    M=J(f"{wd}/meta.json"); P=J(f"{wd}/plan.json"); v=voice(wd); f=[]; asis=noise_level(wd)=="asis"
     for k,g in enumerate(P["segs"]):
         a,b=g["s"],g["e"]; L=b-a; fd=min(FADE,L/3)
         f.append(f"[0:a]atrim=start={a:.5f}:end={b:.5f},asetpts=PTS-STARTPTS,afade=t=in:d={fd:.3f},afade=t=out:st={L-fd:.5f}:d={fd:.3f}[a{k}]")
     f.append("".join(f"[a{k}]" for k in range(len(P["segs"])))+f"concat=n={len(P['segs'])}:v=0:a=1[a]")
     open(f"{wd}/fa.txt","w").write(";".join(f))
-    sh(["ffmpeg","-v","error","-y","-i",v,"-/filter_complex",f"{wd}/fa.txt","-map","[a]","-ac","1","-ar","48000",f"{wd}/cut.wav"])
+    sh(["ffmpeg","-v","error","-y","-i",v,"-/filter_complex",f"{wd}/fa.txt","-map","[a]","-ac","2" if asis else "1","-ar","48000",f"{wd}/cut.wav"])
     S=P.get("speed",1.0); pre=f"{wd}/cut.wav"
     if S!=1:   # only when she asks for a speed-up (pitch preserved)
         sh(["ffmpeg","-v","error","-y","-i",pre,"-af",f"atempo={S}",f"{wd}/pre.wav"]); pre=f"{wd}/pre.wav"
+    if asis:   # repost: only her cuts (with the tiny fades at the joins), no loudness change
+        sh(["ffmpeg","-v","error","-y","-i",pre,"-ar","48000","-c:a","aac","-b:a","192k",f"{wd}/audio.m4a"]); print("audio ok (as posted)"); return
     t=subprocess.run(["ffmpeg","-hide_banner","-i",pre,"-af","loudnorm=I=-14:TP=-1.5:LRA=7:print_format=json","-f","null","-"],capture_output=True,text=True).stderr
     j=json.loads(t[t.rindex("{"):t.rindex("}")+1])
     LN=f"loudnorm=I=-14:TP=-1.5:LRA=7:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true"
@@ -761,7 +766,7 @@ def cutproject(wd,name,clean=None):
         a,b=d[0],d[1]; cuts.append({"a":a,"b":b,"why":d[2] if len(d)>2 else cut_reason(W,a,b)})
     if E.get("keep"): cuts=old.get("cuts",[])   # re-render of her cuts: keep Claude's original reasons
     proj={"version":1,"kind":"cut","name":name,"src":os.path.relpath(M["src"],VIDDIR),"proxy":f"Videos/{name}/editor files/proxy.mp4","voice":f"Videos/{name}/editor files/voice_{noise['level']}.wav",
-          "voices":{k:f"Videos/{name}/editor files/voice_{k}.wav" for k in NOISE},"noise":noise,"renderedNoise":noise["level"],
+          "voices":{k:f"Videos/{name}/editor files/voice_{k}.wav" for k in (["asis"] if noise["level"]=="asis" else NOISE)},"noise":noise,"renderedNoise":noise["level"],
           "clean":clean or old.get("clean") or f"Videos/{name}/{name}_clean.mp4","w":M["w"],"h":M["h"],"fps":M["fps"],"dur":D["dur"],
           "words":[{"w":w["w"],"s":round(w["s"],3),"e":round(w["e"],3)} for w in W],"db":[int(round(max(-90,x))) for x in db] if not isinstance(db,list) else db,
           "cuts":cuts,"keep":keep,"autoKeep":old.get("autoKeep") or keep,"renderedKeep":keep,"ignored":old.get("ignored",[]),
@@ -788,6 +793,7 @@ def voices(wd,cd,old={}):
     """All three noise levels of the studio voice into the editor files, so the Video Editor can switch between them instantly
     (about 2 s per minute of raw video). Returns the cut project's noise setting: kept if she or Claude already chose one."""
     import shutil
+    if noise_level(wd)=="asis": shutil.copy(voice(wd,"asis"),f"{cd}/voice_asis.wav"); return {"level":"asis","auto":False}
     for k in NOISE: shutil.copy(voice(wd,k),f"{cd}/voice_{k}.wav")
     lv=noise_level(wd); M=J(f"{wd}/meta.json"); n=dict(old.get("noise") or M.get("noise") or {"auto":False})
     n["level"]=lv
@@ -847,7 +853,7 @@ def remap(projpath,brollpath):
             if len(_norm(w["w"]))<=2 and any(x["s"]<=(s+e)/2<x["e"] for x in words): continue   # an ASR fragment of the caption word already there (1124-4 "Because"+"y")
             words.append({"w":w["w"],"s":round(s,3),"e":round(max(e,s+0.05),3)}); added.append(w["w"])
     B["words"]=sorted(words,key=lambda w:w["s"]); flags=[]
-    for key in ("slots","tiles","zooms"):
+    for key in ("slots","tiles","zooms","stickers","images"):
         keepi=[]
         for it in B.get(key,[]):
             a,oka=mp(it["a"]); b,okb=mp(it["b"])
@@ -933,6 +939,31 @@ def capsync(brollpath,clean,oldkeep):
     B["words"]=sorted([w for i,w in enumerate(C) if i not in drop]+add,key=lambda w:w["s"]); W_(brollpath,B)
     print("captions fixed at changed joins: removed",[C[i]["w"] for i in sorted(drop)] or "none","added",[w["w"] for w in add] or "none")
 
+def repost(src,name):
+    """Repurpose workflow (her request, 2026-12-21): an already-posted video from Repurpose/ made editable in the Video Editor,
+    nothing else. Clean video = a stream copy (metadata/GPS stripped); words for the Cut tab; cut project with her posted sound as
+    the only voice ("asis": her re-cuts keep it untouched, no studio chain, no loudnorm); visuals project with captions OFF (posted
+    versions have theirs burned in), no hook, B-roll, sound effects or thumbnail. She cuts and adds stickers, then render_edits.py."""
+    import shutil
+    src=os.path.abspath(src); wd=f"{HOME}/vp/{code(name)}"
+    if not os.path.exists(f"{wd}/words.json"): transcribe(src,wd)
+    M=J(f"{wd}/meta.json"); D=J(f"{wd}/words.json"); dur=round(D["dur"],4)
+    W_(f"{wd}/edits.json",{"keep":[[0,dur]],"noise":"asis"}); plan(wd)
+    V=f"{VIDDIR}/Videos/{name}"; os.makedirs(V,exist_ok=True); clean=f"{V}/{name}_clean.mp4"
+    if not os.path.exists(clean):
+        sh(["ffmpeg","-v","error","-y","-i",src,"-map","0:v:0","-map","0:a:0?","-c","copy","-map_metadata","-1","-movflags","+faststart",clean])
+    open(f"{V}/{name}_transcript.txt","w").write(" ".join(w["w"] for w in D["words"])+"\n")
+    open(f"{V}/{code(name)}_cutlist.txt","w").write(f"Repost of {os.path.basename(src)} (Repurpose/): not cut, sound as posted.\n")
+    cutproject(wd,name,os.path.relpath(clean,VIDDIR))
+    bp=f"{edfiles(name)}/{code(name)}_broll_project.json"
+    if os.path.exists(bp): print("visuals project already there, kept:",bp); return
+    CS=J(f"{DEFAULT_TOOLS}/caption-style.json") if os.path.exists(f"{DEFAULT_TOOLS}/caption-style.json") else {}
+    B={"version":1,"video":os.path.relpath(clean,VIDDIR),"duration":round(dur,3),"fps":M["fps"],"rendered":None,"status":"edited","savedAt":None,
+       "words":[{"w":w["w"],"s":round(w["s"],3),"e":round(w["e"],3)} for w in D["words"]],"slots":[],"tiles":[],"zooms":[],"zoomAnchor":[0.515,0.5],
+       "whipAt":[],"accents":[],"captions":dict(CS,enabled=False,start=0),"sfx":{"enabled":False,"volume":1.0,"cues":[]},"stickers":[],
+       "repost":True,"cutKeep":[[0,dur]]}
+    W_(bp,B); print("visuals project:",bp,"(captions off, no visuals: ready for her cuts and stickers)")
+
 if __name__=="__main__":
     a=sys.argv[1:]; cmd=a[0]
     if cmd=="setup": setup(a[1] if len(a)>1 else None)
@@ -955,3 +986,4 @@ if __name__=="__main__":
     elif cmd=="prof": prof(a[1],float(a[2]),float(a[3]))
     elif cmd=="render": render(a[1])
     elif cmd=="deliver": deliver(a[1],a[2])
+    elif cmd=="repost": repost(a[1],a[2])
