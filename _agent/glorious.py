@@ -324,10 +324,19 @@ def build(S):
         big=lambda t: f"{{\\fn{FONTS['sans'][0]}\\fs{F.fs('sans',.26*W):.0f}\\fsp{-0.02*.26*W:.1f}\\1c{c}}}{esc(t)}"
         txt=(f"{{\\fn{FONTS['serif'][0]}\\fs{F.fs('serif',.17*W):.0f}\\fsp-2\\1c{c}}}{esc(hl[0])}\\N"+big(hl[1])) if len(hl)==2 else big(hl[0])
         ev.append((2,a,b,f"{{\\an5\\pos({W/2:.0f},{0.20*H:.0f})\\bord0\\shad0\\q2{pop}}}"+txt))
+    NL=max([int(t.get("num") or 1) for t in S["tiles"] if t.get("list")] or [1])   # rows in a stacked list
     for tl in S["tiles"]:   # list card (Captions style): light panel with a translucent strip on top, bold "0 3", label
         a,b=tl["a"],tl["b"]; x0,y0=0.104*W,0.788*H; tw,th=0.78*W,0.132*H; bh=0.125*th; dx=0.05*W
         mv=lambda x,y,al=0: f"\\move({x-dx:.0f},{y:.0f},{x:.0f},{y:.0f},0,260)\\alpha&HFF&\\t(0,180,\\alpha&H{al:02X}&)"
         rect=lambda w_,h_: f"m 0 0 l {w_:.0f} 0 l {w_:.0f} {h_:.0f} l 0 {h_:.0f}"
+        if tl.get("list"):   # 2026-12-20: stacked list row (row = num), compact; rows end at 92% of the height, strip over row 1 only
+            r=int(tl.get("num") or 1); rh,gp=0.072*H,0.012*H; yr=0.92*H-NL*rh-(NL-1)*gp+(r-1)*(rh+gp); cy=yr+rh/2
+            if r==1: ev.append((3,a,b,f"{{\\an7{mv(x0,yr-0.125*0.132*H,0x99)}\\bord0\\shad0\\1c&HFFFFFF&\\p1}}{rect(tw,0.125*0.132*H)}{{\\p0}}"))
+            ev.append((3,a,b,f"{{\\an7{mv(x0,yr,0x06)}\\bord0\\shad0\\1c&HF8F8F8&\\p1}}{rect(tw,rh)}{{\\p0}}"))
+            n=" ".join(str(r).zfill(2))
+            ev.append((4,a,b,f"{{\\an4{mv(x0+0.047*W,cy)}\\fn{FONTS['sans'][0]}\\fs{F.fs('sans',.035*W):.0f}\\fsp1\\1c&H4D4D4D&\\bord0\\shad0}}{n}"))
+            ev.append((4,a,b,f"{{\\an4{mv(x0+0.165*W,cy)}\\fn{FONTS['sansm'][0]}\\fs{F.fs('sansm',.052*W):.0f}\\fsp{-0.012*.052*W:.1f}\\1c&H555555&\\bord0\\shad0}}{esc(tl['text'])}"))
+            continue
         ev.append((3,a,b,f"{{\\an7{mv(x0,y0-bh,0x99)}\\bord0\\shad0\\1c&HFFFFFF&\\p1}}{rect(tw,bh)}{{\\p0}}"))
         ev.append((3,a,b,f"{{\\an7{mv(x0,y0,0x06)}\\bord0\\shad0\\1c&HF8F8F8&\\p1}}{rect(tw,th)}{{\\p0}}"))
         n=" ".join(str(tl.get("num","")).zfill(2)); F_=lambda f,e: F.fs(f,e*W)

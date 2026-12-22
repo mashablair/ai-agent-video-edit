@@ -889,7 +889,16 @@ function zoomAt(t){let b=1,v=1,f=1;chainBeats();for(const z of (S.proj.zooms||[]
 function drawZoom(t){const v=zoomAt(t),an=S.proj.zoomAnchor||[0.5,0.5];
   if(v>1.0005){main.style.transformOrigin=`${an[0]*100}% ${an[1]*100}%`;main.style.transform=`scale(${v})`}else main.style.transform='';
   const fl=(S.proj.zooms||[]).some(z=>((z.type==='whip')||(z.type==='beatwhip'&&z.flash!==false)||(z.type==='beat'&&z.flash))&&t>=z.a&&t<z.a+0.066);$('#flash').style.display=fl?'block':'none'}
-function drawTile(t){const b=$('#tileBox'),tl=(S.proj.tiles||[]).find(x=>t>=x.a&&t<x.b);if(!tl){b.style.display='none';b.dataset.k='';return}
+// stacked list rows (2026-12-20, glorious.py tiles with list:true): row = num, rows end at 92% of the height, same look as the single card
+function drawTileList(b,LR,TL){const sw=$('#stage').clientWidth,N=Math.max(1,...TL.filter(x=>x.list).map(x=>+x.num||1)),rh=.072,gp=.012,top=.92-N*rh-(N-1)*gp;
+  const k='L'+LR.map(x=>x.a+x.text+x.num).join('|');if(b.dataset.k===k&&b.style.display==='block')return;b.dataset.k=k;
+  b.style.cssText=`top:${top*100}%;height:${(N*rh+(N-1)*gp)*100}%;background:transparent;display:block`;
+  b.innerHTML=LR.map(x=>{const r=+x.num||1,y=(r-1)*(rh+gp)/(N*rh+(N-1)*gp)*100,h=rh/(N*rh+(N-1)*gp)*100;
+    return (r===1?`<div style="position:absolute;left:0;right:0;bottom:100%;height:${.125*.132/(N*rh+(N-1)*gp)*100}%;background:rgba(255,255,255,.4)"></div>`:'')+
+    `<div style="position:absolute;left:0;right:0;top:${y}%;height:${h}%;background:rgba(248,248,248,.98);display:flex;align-items:center"><span style="margin-left:${.047/.78*100}%;width:${(.165-.047)/.78*100}%;font-family:'cap-intertight-b';font-size:${.035*sw}px;letter-spacing:.06em;color:#4d4d4d;line-height:1">${String(r).padStart(2,'0').split('').join(' ')}</span><span style="font-family:'cap-intertight-m';font-size:${.052*sw}px;letter-spacing:-0.012em;line-height:1;white-space:nowrap;color:#555">${escH(x.text||'')}</span></div>`}).join('')}
+function drawTile(t){const b=$('#tileBox'),TL=S.proj.tiles||[],LR=TL.filter(x=>x.list&&t>=x.a&&t<x.b),tl=LR.length?null:TL.find(x=>!x.list&&t>=x.a&&t<x.b);
+  if(LR.length){drawTileList(b,LR,TL);return}
+  if((b.dataset.k||'')[0]==='L'){b.style.cssText='';b.dataset.k=''}if(!tl){b.style.display='none';b.dataset.k='';return}
   const sw=$('#stage').clientWidth,sh=$('#stage').clientHeight,k=tl.a+tl.text+tl.num;if(b.dataset.k===k&&b.style.display==='block')return;b.dataset.k=k;
   b.innerHTML=`<div style="position:absolute;left:0;right:0;bottom:100%;height:12.5%;background:rgba(255,255,255,.4)"></div><div style="position:absolute;left:${.047/.78*100}%;top:${.024/.132*100}%;font-family:'cap-intertight-b';font-size:${.035*sw}px;letter-spacing:.06em;color:#4d4d4d;line-height:1">${String(tl.num||'').padStart(2,'0').split('').join(' ')}</div><div style="position:absolute;left:${.047/.78*100}%;top:${.058/.132*100}%;font-family:'cap-intertight-m';font-size:${.06*sw}px;letter-spacing:-0.012em;line-height:1;white-space:nowrap">${escH(tl.text||'')}</div>`;b.style.display='block'}
 // per-viewer layout choices (panel width, thumbnail size, folded sections); the page works without them
