@@ -245,7 +245,7 @@ footer{border-top:1px solid var(--line);background:var(--bg)}
 .cn .st{font-size:12px;color:var(--mute)}
 .cn.done{border-color:var(--ok)}
 .cn.done .st{color:var(--ok)}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.4);display:none;z-index:60;max-width:90vw}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.4);display:none;z-index:60;max-width:90vw}
 kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
 </style>
 </head>
@@ -493,8 +493,10 @@ const idb={db:null,
 const canPick=!!window.showDirectoryPicker;
 if(!canPick)$('#fbNote').style.display='block';
 
-/* each video's editor files live in Videos/<name>/editor files/ */
-async function findProjects(fs,suffix){const out=[];for(const d of (await fs.dirs('Videos')).sort()){let fl=[];try{fl=await fs.list('Videos/'+d+'/editor files')}catch{}for(const n of fl)if(n.endsWith(suffix))out.push('Videos/'+d+'/editor files/'+n)}return out}
+/* each video's editor files live in Videos/<name>/editor files/; trial reels (2026-12-28) in Trials/<name>/editor files/.
+   Trials are listed first here, so after the caller's reverse() the main videos come first and the trials after them. */
+async function findProjects(fs,suffix){const out=[];for(const root of ['Trials','Videos']){let ds=[];try{ds=(await fs.dirs(root)).sort()}catch{}
+  for(const d of ds){let fl=[];try{fl=await fs.list(root+'/'+d+'/editor files')}catch{}for(const n of fl)if(n.endsWith(suffix))out.push(root+'/'+d+'/editor files/'+n)}}return out}
 const pname=(f,suffix)=>f.split('/').at(-3)||f.split('/').pop().replace(suffix,'');   // the video's folder name ("1108-4 stop chasing"); project files are named by code only
 async function useFS(which,fs){
   const ok= which==='vid' ? (await fs.dirs('Videos').then(()=>true).catch(()=>false)) : await fs.has('_catalog/clips.json');
@@ -552,7 +554,7 @@ async function start(){
   try{S.presetOv=JSON.parse(await (await S.vid.file('_agent/caption-presets.json')).text())}catch{S.presetOv={}}
   const all=(await findProjects(S.vid,'_broll_project.json')).reverse(),files=[];for(const f of all)if(await S.vid.has(f.replace('_broll_project.json','_cut_project.json')))files.push(f);
   S.projects=files;
-  const sel=$('#projSel');sel.innerHTML=files.map(f=>`<option value="${f}">${pname(f,'_broll_project.json')}</option>`).join('');
+  const sel=$('#projSel');sel.innerHTML=files.map(f=>`<option value="${f}">${f.startsWith('Trials/')?'🧪 Trial · ':''}${pname(f,'_broll_project.json')}</option>`).join('');
   if(!files.length){toast('No video has both a cut project and a visuals project yet.',6000);return}
   renderChips();
   await loadProject(files[0]);
@@ -1801,7 +1803,7 @@ async function save(){
   const ok=await S.vid.write(S.projFile,JSON.stringify(S.proj,null,1)).catch(err);if(ok===null)return;
   S.dirty=false;setStatus();S.sig=await diskSig();
   const name=pname(S.projFile,'_broll_project.json'),msg=`render my edits for ${name}`;
-  toast(ok?`Saved. Now tell Claude: <b>“${msg}”</b> <button id="cpy" style="padding:2px 8px">Copy</button>`:`This browser can’t write to the folder, so two files were downloaded. Move them into <i>Videos/${name}/editor files</i>, then ask Claude to render.`,9000);
+  toast(ok?`Saved. Now tell Claude: <b>“${msg}”</b> <button id="cpy" style="padding:2px 8px">Copy</button>`:`This browser can’t write to the folder, so two files were downloaded. Move them into <i>${S.projFile.split('/')[0]}/${name}/editor files</i>, then ask Claude to render.`,9000);
   const b=$('#cpy');b&&(b.onclick=()=>{navigator.clipboard.writeText(msg);b.textContent='Copied'})
 }
 window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.returnValue=''}});

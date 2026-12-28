@@ -41,7 +41,8 @@ def prune(dry=False):
     folders got topic names (2026-11-13) are found too."""
     T=f"{AG}/tmp/superseded"
     if not os.path.isdir(T): return
-    codes=sorted({d.split(" ")[0] for d in os.listdir(f"{VID}/Videos") if os.path.isdir(f"{VID}/Videos/{d}")},key=len,reverse=True)
+    codes=sorted({d.split(" ")[0] for r in ("Videos","Trials") if os.path.isdir(f"{VID}/{r}")
+                  for d in os.listdir(f"{VID}/{r}") if os.path.isdir(f"{VID}/{r}/{d}")},key=len,reverse=True)   # trials keep their main video's copies too
     groups={}
     for f in os.listdir(T):
         c=next((c for c in codes if f.startswith(c+"_") or f.startswith(c+" ")),None)
@@ -95,10 +96,15 @@ def dedupe_words(BP):
         B["words"]=out; json.dump(B,open(BP,"w"),indent=1); print(f"  caption words: removed {len(W)-len(out)} overlapping copies")
 
 def main(name,dry=False):
-    m=[d for d in os.listdir(f"{VID}/Videos") if d==name or d.split(" ")[0]==name]   # "1108-4" or "1108-4 stop chasing"
-    if len(m)!=1: sys.exit(f"no single video folder for {name!r} in Videos/: {m}")
-    name=m[0]; c=name.split(" ")[0]
-    D=f"{VID}/Videos/{name}"; ED=f"{D}/editor files"; CP=f"{ED}/{c}_cut_project.json"; BP=f"{ED}/{c}_broll_project.json"
+    # "1108-4" or "1108-4 stop chasing" in Videos/; trials (2026-12-28) in Trials/: "1218-5 trial2" or the full folder name
+    m=[("Videos",d) for d in os.listdir(f"{VID}/Videos") if d==name or d.split(" ")[0]==name]
+    if os.path.isdir(f"{VID}/Trials"):
+        t=[("Trials",d) for d in os.listdir(f"{VID}/Trials") if d==name or d.startswith(name+" ")]
+        if any(d==name for _,d in t): m=[x for x in t if x[1]==name]
+        elif t and (len(name.split(" "))>1 or not m): m=t
+    if len(m)!=1: sys.exit(f"no single video folder for {name!r} in Videos/ or Trials/: {[d for _,d in m]}")
+    root,name=m[0]; c=name.split(" ")[0]
+    D=f"{VID}/{root}/{name}"; ED=f"{D}/editor files"; CP=f"{ED}/{c}_cut_project.json"; BP=f"{ED}/{c}_broll_project.json"
     C=J(CP); B=J(BP)
     cut_changed=not same(C["keep"],C.get("renderedKeep"))
     lv,rlv=(C.get("noise") or {}).get("level","standard"),C.get("renderedNoise","standard"); noise_changed=lv!=rlv

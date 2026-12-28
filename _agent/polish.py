@@ -705,8 +705,10 @@ def prof(wd,a,b,step=0.02):
 VIDDIR=os.path.dirname(DEFAULT_TOOLS)   # her "AI agent video edit" folder
 def code(name): return name.split(" ")[0]   # "1108-4 stop chasing" -> "1108-4": the prefix of the meta files (projects, cutlist, lists, thumbnails); videos and the transcript use the full name (her rule, 2026-11-13)
 
-def edfiles(name):   # one folder per video: Videos/<name>/ (deliverables) and Videos/<name>/editor files/ (projects, proxy, voice)
-    d=f"{VIDDIR}/Videos/{name}/editor files"; os.makedirs(d,exist_ok=True); return d
+def vroot(name):   # main videos live in Videos/, trial reels in Trials/ (2026-12-28): a folder that exists in Trials/ is a trial
+    return "Trials" if os.path.isdir(f"{VIDDIR}/Trials/{name}") else "Videos"
+def edfiles(name):   # one folder per video: Videos|Trials/<name>/ (deliverables) and .../<name>/editor files/ (projects, proxy, voice)
+    d=f"{VIDDIR}/{vroot(name)}/{name}/editor files"; os.makedirs(d,exist_ok=True); return d
 def lint_kept(W,DEL):
     """Things her 1108-5 re-cut fixed by hand (2026-12-04) that a word-level cut plan can leave in: a doubled word ("the the",
     "my my"), a restart where the first try is a cut-off start of the next word ("what whatever"), "just" / "honestly" left in front
@@ -765,9 +767,9 @@ def cutproject(wd,name,clean=None):
     for d in E.get("delete_words",[]):
         a,b=d[0],d[1]; cuts.append({"a":a,"b":b,"why":d[2] if len(d)>2 else cut_reason(W,a,b)})
     if E.get("keep"): cuts=old.get("cuts",[])   # re-render of her cuts: keep Claude's original reasons
-    proj={"version":1,"kind":"cut","name":name,"src":os.path.relpath(M["src"],VIDDIR),"proxy":f"Videos/{name}/editor files/proxy.mp4","voice":f"Videos/{name}/editor files/voice_{noise['level']}.wav",
-          "voices":{k:f"Videos/{name}/editor files/voice_{k}.wav" for k in (["asis"] if noise["level"]=="asis" else NOISE)},"noise":noise,"renderedNoise":noise["level"],
-          "clean":clean or old.get("clean") or f"Videos/{name}/{name}_clean.mp4","w":M["w"],"h":M["h"],"fps":M["fps"],"dur":D["dur"],
+    proj={"version":1,"kind":"cut","name":name,"src":os.path.relpath(M["src"],VIDDIR),"proxy":f"{vroot(name)}/{name}/editor files/proxy.mp4","voice":f"{vroot(name)}/{name}/editor files/voice_{noise['level']}.wav",
+          "voices":{k:f"{vroot(name)}/{name}/editor files/voice_{k}.wav" for k in (["asis"] if noise["level"]=="asis" else NOISE)},"noise":noise,"renderedNoise":noise["level"],
+          "clean":clean or old.get("clean") or f"{vroot(name)}/{name}/{name}_clean.mp4","w":M["w"],"h":M["h"],"fps":M["fps"],"dur":D["dur"],
           "words":[{"w":w["w"],"s":round(w["s"],3),"e":round(w["e"],3)} for w in W],"db":[int(round(max(-90,x))) for x in db] if not isinstance(db,list) else db,
           "cuts":cuts,"keep":keep,"autoKeep":old.get("autoKeep") or keep,"renderedKeep":keep,"ignored":old.get("ignored",[]),
           "status":"rendered","savedAt":None}
@@ -811,7 +813,7 @@ def noiseproject(projpath,level=None):
     for k in NOISE:   # reuse the voices made by an earlier run
         if os.path.isfile(f"{cd}/voice_{k}.wav"): os.replace(f"{cd}/voice_{k}.wav",f"{wd}/voice_{k}.wav")
     n=voices(wd,cd); n["auto"]=not level
-    P.update(voice=f"Videos/{P['name']}/editor files/voice_{n['level']}.wav",voices={k:f"Videos/{P['name']}/editor files/voice_{k}.wav" for k in NOISE},
+    P.update(voice=f"{vroot(P['name'])}/{P['name']}/editor files/voice_{n['level']}.wav",voices={k:f"{vroot(P['name'])}/{P['name']}/editor files/voice_{k}.wav" for k in NOISE},
              noise=n,renderedNoise=P.get("renderedNoise","standard"))
     W_(projpath,P); import shutil; shutil.rmtree(wd)
     fl=n.get("floor") or {}; print(f"{P['name']}: pauses off/standard/strong {fl.get('off')}/{fl.get('standard')}/{fl.get('strong')} dB -> {n['level']}{' (auto)' if n['auto'] else ''}; rendered with {P['renderedNoise']}")
@@ -890,7 +892,7 @@ def deliver(wd,name):
     """WD/final.mp4 -> Videos/NAME/NAME_clean.mp4 (or the next _vN; never overwrites), cut list next to it, then the cut project.
     An older clean video moves to _agent/tmp/superseded/ (only the newest superseded copy is kept, her rule of 2026-11-04)."""
     import shutil, glob
-    D=f"{VIDDIR}/Videos/{name}"; os.makedirs(D,exist_ok=True)
+    D=f"{VIDDIR}/{vroot(name)}/{name}"; os.makedirs(D,exist_ok=True)
     vs=sorted(glob.glob(f"{D}/{name}_clean.mp4")+glob.glob(f"{D}/{name}_clean_v*.mp4"),key=lambda f:int((re.findall(r"_v(\d+)\.mp4$",f) or [1])[0]))
     v=int((re.findall(r"_v(\d+)\.mp4$",vs[-1]) or [1])[0])+1 if vs else 1; sfx=f"_v{v}" if v>1 else ""
     out=f"{D}/{name}_clean{sfx}.mp4"; shutil.copy(f"{wd}/final.mp4",out); shutil.copy(f"{wd}/cutlist.txt",f"{D}/{code(name)}_cutlist{sfx}.txt")
@@ -939,17 +941,17 @@ def capsync(brollpath,clean,oldkeep):
     B["words"]=sorted([w for i,w in enumerate(C) if i not in drop]+add,key=lambda w:w["s"]); W_(brollpath,B)
     print("captions fixed at changed joins: removed",[C[i]["w"] for i in sorted(drop)] or "none","added",[w["w"] for w in add] or "none")
 
-def repost(src,name):
+def repost(src,name,root="Videos"):
     """Repurpose workflow (her request, 2026-12-21): an already-posted video from Repurpose/ made editable in the Video Editor,
     nothing else. Clean video = a stream copy (metadata/GPS stripped); words for the Cut tab; cut project with her posted sound as
     the only voice ("asis": her re-cuts keep it untouched, no studio chain, no loudnorm); visuals project with captions OFF (posted
     versions have theirs burned in), no hook, B-roll, sound effects or thumbnail. She cuts and adds stickers, then render_edits.py."""
     import shutil
-    src=os.path.abspath(src); wd=f"{HOME}/vp/{code(name)}"
+    src=os.path.abspath(src); wd=f"{HOME}/vp/{name}"   # full name: trials of one video share its code
     if not os.path.exists(f"{wd}/words.json"): transcribe(src,wd)
     M=J(f"{wd}/meta.json"); D=J(f"{wd}/words.json"); dur=round(D["dur"],4)
     W_(f"{wd}/edits.json",{"keep":[[0,dur]],"noise":"asis"}); plan(wd)
-    V=f"{VIDDIR}/Videos/{name}"; os.makedirs(V,exist_ok=True); clean=f"{V}/{name}_clean.mp4"
+    V=f"{VIDDIR}/{root}/{name}"; os.makedirs(V,exist_ok=True); clean=f"{V}/{name}_clean.mp4"
     if not os.path.exists(clean):
         sh(["ffmpeg","-v","error","-y","-i",src,"-map","0:v:0","-map","0:a:0?","-c","copy","-map_metadata","-1","-movflags","+faststart",clean])
     open(f"{V}/{name}_transcript.txt","w").write(" ".join(w["w"] for w in D["words"])+"\n")
@@ -986,4 +988,4 @@ if __name__=="__main__":
     elif cmd=="prof": prof(a[1],float(a[2]),float(a[3]))
     elif cmd=="render": render(a[1])
     elif cmd=="deliver": deliver(a[1],a[2])
-    elif cmd=="repost": repost(a[1],a[2])
+    elif cmd=="repost": repost(a[1],a[2],a[3] if len(a)>3 else "Videos")
