@@ -21,7 +21,7 @@ muted" or "+340% reach") can't be traced to a primary source, so don't quote the
   watch time and saves. If she ever shares her Instagram insights, use them to learn which formula works for HER
   audience, and record what you learn below.
 
-## Formulas that fit her voice (direct, first-person, story-first, women 40+)
+## Formulas that fit her voice (direct, first-person, story-first, women 35+)
 1. **Situation + promise:** name the exact moment she's describing, promise the meaning. "Two dates, then silence.
    *Here's what it means.*"
 2. **Call-out + warning:** the viewer about to make a move. "Planning date #3 yourself? *Watch this first*"

@@ -35,6 +35,7 @@ Layout of `~/Desktop/AI agent video edit/` (reorganized 2026-10-27 so it's obvio
 | "posted <name>" (after she posts a video and deletes its folder) | `video-posted`: deletes our leftovers for it (old copies, list files, work dirs); keeps its usage-log line |
 | "prep my repurpose videos" (files in `Repurpose/`) | `repurpose-videos`: no processing, just editable in the Video Editor (posted sound kept as is, captions off, no thumbnail); then "render my edits for <name>" |
 | "make a thumbnail for <name>" (with or without a headline) | `glorious-thumbnail` (step 3, also run automatically at the end of every visuals run: `_agent/thumbnail.py`, 3 options in `Videos/<name>/`) |
+| "post <video> to main", "post <video> as trial" | `post-to-instagram`: posts to her GG Instagram on command (main or trial reel) with `~/ai-agent-posting/post.py`; writes the post caption for her OK if she gives none |
 
 The skills are written for this Mac (rewritten 2026-11-08; the old cloud-bridge wording and its translation table are gone): real `~/Desktop/...` paths, `~/vidpolish/.venv/bin/python`, no time limits, images opened with the Read tool. Never run `polish.py setup` here (its wheels are Linux-only).
 
@@ -93,7 +94,7 @@ Maria's approved style (2026-10-24, concert reel "Utekay"):
 Finished videos stay in `Videos/<name>/`. She AirDrops them to her phone or opens them through iCloud Drive. Mention the path of each deliverable in your reply.
 
 ## Brand context (for picking keywords, hook words and B-roll)
-- GG = Maria's personal brand for women 40+: leaving unhappy relationships, starting over, building a happy single life, with dating as one part of it. The signature mark is the 🐆 leopard.
+- GG = Maria's personal brand for women 35+: leaving unhappy relationships, starting over, building a happy single life, with dating as one part of it. The signature mark is the 🐆 leopard.
 - Brand palette: cream, blush, deep burgundy, soft gold. Her voice is direct, first-person and story-first.
 - MTT = AI for non-technical women.
 - Hooks are written here, in step 2 (3 options per video, guide in `.claude/skills/glorious-visuals/hooks.md`), and so are thumbnail headlines (step 3). When she brings a hook, title or headline from her other Claude work along with the video, use hers as the pick.
