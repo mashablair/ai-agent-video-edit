@@ -5,6 +5,8 @@ description: Post Maria's finished videos to her GG Instagram as a main reel or 
 
 # Post to Instagram (built 2026-12-28)
 
+**What exists on Cloudflare, Meta and this Mac (accounts, IDs, tokens, how to replace or revoke them): `~/ai-agent-posting/SETUP.md`. Read it before touching any of the setup; Maria won't remember these details.**
+
 The poster lives outside this project: `~/ai-agent-posting/` (`post.py`, `README.md`, `config.json`, `history.json`, `logs/post.log`). Run it with the system python:
 `cd ~/ai-agent-posting && /usr/bin/python3 post.py ...` (stdlib only; not the vidpolish venv). `$P` below is short for `/usr/bin/python3 post.py` run from that folder; don't put it in a shell variable (zsh doesn't split it).
 

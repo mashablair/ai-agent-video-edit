@@ -35,7 +35,7 @@ Layout of `~/Desktop/AI agent video edit/` (reorganized 2026-10-27 so it's obvio
 | "posted <name>" (after she posts a video and deletes its folder) | `video-posted`: deletes our leftovers for it (old copies, list files, work dirs); keeps its usage-log line |
 | "prep my repurpose videos" (files in `Repurpose/`) | `repurpose-videos`: no processing, just editable in the Video Editor (posted sound kept as is, captions off, no thumbnail); then "render my edits for <name>" |
 | "make a thumbnail for <name>" (with or without a headline) | `glorious-thumbnail` (step 3, also run automatically at the end of every visuals run: `_agent/thumbnail.py`, 3 options in `Videos/<name>/`) |
-| "post <video> to main", "post <video> as trial" | `post-to-instagram`: posts to her GG Instagram on command (main or trial reel) with `~/ai-agent-posting/post.py`; writes the post caption for her OK if she gives none |
+| "post <video> to main", "post <video> as trial" | `post-to-instagram`: posts to her GG Instagram on command (main or trial reel) with `~/ai-agent-posting/post.py` (setup record: `~/ai-agent-posting/SETUP.md`); writes the post caption for her OK if she gives none |
 
 The skills are written for this Mac (rewritten 2026-11-08; the old cloud-bridge wording and its translation table are gone): real `~/Desktop/...` paths, `~/vidpolish/.venv/bin/python`, no time limits, images opened with the Read tool. Never run `polish.py setup` here (its wheels are Linux-only).
 
