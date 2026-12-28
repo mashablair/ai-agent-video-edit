@@ -283,7 +283,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
         <button class="icon" id="playBtn" title="Play / pause (space)">▶</button>
         <span id="time">00:00.0 / 00:00.0</span>
         <label class="tog"><input type="checkbox" id="capTog"> Captions</label>
-        <label class="tog" style="display:none" title="Playback speed of the finished video (the preview plays at this speed too)">Speed <select id="spdSel"><option value="1">1x</option><option value="1.1">1.1x</option><option value="1.2">1.2x</option><option value="1.3">1.3x</option></select></label>
+        <label class="tog" title="Playback speed of the finished video (the preview plays at this speed too)">Speed <select id="spdSel"><option value="1">1x</option><option value="1.1">1.1x</option><option value="1.2">1.2x</option><option value="1.3">1.3x</option></select></label>
         <span class="muted small" id="spdInfo"></span>
         <span id="hud" style="display:none"></span><button id="hudCopy" style="display:none">Copy numbers</button><button id="hudReset" style="display:none">Reset</button>
       </div>
@@ -366,26 +366,40 @@ const main=(()=>{
   const r2e=r=>{for(let k=0;k<K.length;k++)if(r<K[k][1])return off[k]+Math.max(0,r-K[k][0]);return total()};
   const segAt=x=>{for(let i=0;i<segs.length;i++)if(x<segs[i].b)return i;return segs.length-1};
   const ready=v=>!v.seeking&&v.readyState>=2;
-  const clock=()=>t0+ctx.currentTime-(ctx.outputLatency||0)-T0;
+  const clock=()=>t0+(ctx.currentTime-(ctx.outputLatency||0)-T0)*RATE;
+  let RATE=1;const SBUF=new WeakMap();
+  // preview speed (2026-12-25): the voice is time-stretched once per speed (WSOLA: pitch stays natural, like the render's atempo)
+  function stretch(b,r){const L=2048,Hs=1024,Ha=Hs*r,TOL=512,ch=b.numberOfChannels,n=b.length,outN=Math.ceil(n/r)+L;
+    const X=[...Array(ch)].map((_,c)=>b.getChannelData(c)),Y=[...Array(ch)].map(()=>new Float32Array(outN)),x0=X[0];
+    const w=new Float32Array(L);for(let i=0;i<L;i++)w[i]=0.5-0.5*Math.cos(2*Math.PI*i/L);
+    let prev=-1;
+    for(let k=0,o=0;o+L<outN;k++,o+=Hs){const nom=Math.round(k*Ha);let best=nom;
+      if(prev>=0&&prev+Hs+L<=n){const nat=prev+Hs;let bc=-Infinity;
+        for(let d=-TOL;d<=TOL;d+=8){const c=nom+d;if(c<0||c+L>n)continue;let sum=0;for(let i=0;i<L;i+=8)sum+=x0[nat+i]*x0[c+i];if(sum>bc){bc=sum;best=c}}}
+      if(best+L>n)break;
+      for(let c=0;c<ch;c++){const x=X[c],y=Y[c];for(let i=0;i<L;i++)y[o+i]+=x[best+i]*w[i]}
+      prev=best}
+    const out=ctx.createBuffer(ch,Math.ceil(n/r),b.sampleRate);for(let c=0;c<ch;c++)out.copyToChannel(Y[c].subarray(0,out.length),c);return out}
+  function sbuf(){if(RATE===1)return buf;let m=SBUF.get(buf);if(!m)SBUF.set(buf,m=new Map());if(!m.has(RATE))m.set(RATE,stretch(buf,RATE));return m.get(RATE)}
   function setPieces(k){K=k;off=[0];for(const [s,e] of K)off.push(off.at(-1)+e-s);segs=[];
     K.forEach(([s,e],i)=>{if(i&&s-K[i-1][1]<SOFT)segs.at(-1).b=off[i+1];else segs.push({a:off[i],b:off[i+1],s})})}
   function show(v){if(showing===v)return;showing=v;V.forEach(x=>x.classList.toggle('on',x===v))}
   function take(i,exact){ // the player for video segment i, parked ready to roll
     let v=V.find(x=>x._i===i);if(v)return v;
     v=V.find(x=>x!==showing&&(x._i==null||x._i<cur||x._i>cur+2))||V.find(x=>x!==showing)||V[0];
-    v._i=i;v._go=false;v.pause();v.playbackRate=1;v.currentTime=exact!=null?exact:Math.max(0,segs[i].s-LEAD);return v}
+    v._i=i;v._go=false;v.pause();v.playbackRate=RATE;v.currentTime=exact!=null?exact:Math.max(0,segs[i].s-LEAD);return v}
   function stopAudio(){nodes.forEach(n=>{try{n.stop()}catch{}});nodes=[]}
-  function startAudio(from){const T=ctx.currentTime+0.05;let when=T;nodes=[];
+  function startAudio(from){const sb=sbuf(),T=ctx.currentTime+0.05;let when=T;nodes=[];
     for(let k=0;k<K.length;k++){if(off[k+1]<=from)continue;const [a,b]=K[k],s=from>off[k]?a+from-off[k]:a,d=b-s,f=Math.min(FADE,(b-a)/3),fi=s===a?f:0.004;
-      const src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();src.connect(g);g.connect(ctx.destination);
-      g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(1,when+fi);g.gain.setValueAtTime(1,when+d-f);g.gain.linearRampToValueAtTime(0,when+d);
-      src.start(when,s,d);nodes.push(src);when+=d}
+      const D=d/RATE,F=f/RATE,FI=fi/RATE,src=ctx.createBufferSource();src.buffer=sb;const g=ctx.createGain();src.connect(g);g.connect(ctx.destination);
+      g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(1,when+FI);g.gain.setValueAtTime(1,when+D-F);g.gain.linearRampToValueAtTime(0,when+D);
+      src.start(when,s/RATE,D);nodes.push(src);when+=D}
     T0=T;t0=from}
   async function begin(from){const my=++token;run=false;stopAudio();V.forEach(v=>v.pause());
     if(ctx.state!=='running')await ctx.resume().catch(()=>{});
     cur=segAt(from);const raw=e2r(from);let v=V.find(x=>x._i===cur&&Math.abs(x.currentTime-raw)<0.05);
     if(!v){v=V.find(x=>x===showing)||V[0];v._i=cur;v.currentTime=raw}
-    v._go=true;v.playbackRate=1;show(v);
+    v._go=true;v.playbackRate=RATE;show(v);
     for(let n=0;n<200&&!ready(v);n++)await new Promise(r=>setTimeout(r,10));
     if(my!==token||P.paused)return;
     startAudio(from);v.play().catch(()=>{});run=true;pending=null;requestAnimationFrame(tick)}
@@ -404,7 +418,7 @@ const main=(()=>{
     if(nx){const n=V.find(x=>x._i===cur+1);if(n&&!n._go&&P.t>=nx.a-LEAD&&ready(n)){n._go=true;n.play().catch(()=>{})}}
     if(!pending&&showing){const d=showing.currentTime-e2r(P.t);
       if(Math.abs(d)>0.25){showing.currentTime=e2r(P.t)+0.03;st.hard++}
-      else showing.playbackRate=Math.abs(d)<0.03?1:(d>0?0.92:1.08)}
+      else showing.playbackRate=RATE*(Math.abs(d)<0.03?1:(d>0?0.92:1.08))}
     requestAnimationFrame(tick)}
   V.forEach(v=>{
     v.addEventListener('seeked',()=>{if(P.paused&&v===showing)L.seeked.forEach(f=>f())});
@@ -412,7 +426,7 @@ const main=(()=>{
       if(lastFrame){const g=now-lastFrame;if(g>st.gapMax)st.gapMax=g;if(g>70)st.stutters++}lastFrame=now;
       const off_=Math.abs(r2e(m.mediaTime)-clock());st.frames++;st.syncSum+=off_;if(off_>st.syncMax)st.syncMax=off_};
     v.requestVideoFrameCallback(fr)});
-  const P={paused:true,playbackRate:1,defaultPlaybackRate:1,onplay:null,onpause:null,style:wrap.style,t:0,
+  const P={paused:true,get playbackRate(){return RATE},set playbackRate(v){v=+v||1;if(v===RATE)return;const was=!P.paused;if(was)P.pause();RATE=v;V.forEach(x=>x.playbackRate=v);if(was)P.play()},defaultPlaybackRate:1,onplay:null,onpause:null,style:wrap.style,t:0,
     get duration(){return total()},
     get currentTime(){return P.t},
     set currentTime(x){x=Math.max(0,Math.min(total(),x));P.t=x;
@@ -548,6 +562,7 @@ async function loadProject(f){
   S.projFile=f;S.proj=JSON.parse(await (await S.vid.file(f)).text());
   legacyHook(S.proj);S.proj.slots.sort((a,b)=>a.a-b.a);S.stkSel=null;
   if(S.proj.images&&S.proj.images.length){S.proj.stickers=(S.proj.stickers||[]).concat(S.proj.images.map(x=>Object.assign({look:'plain',anim:x.pop===false?'none':'pop',caps:'move'},x)));delete S.proj.images}   // 1218-6's picture overlay (2026-12-20) becomes a sticker
+  for(const st of S.proj.stickers||[])if(!st.ar)(async()=>{try{const bm=await createImageBitmap(await S.vid.file(st.src));st.ar=Math.round(bm.height/bm.width*10000)/10000;bm.close();$('#stkLayer').dataset.k='';sync()}catch{}})();   // a sticker written without its shape (2026-12-22: IMG_1670's showed squished at the 0.5 default)
 S.sel=null;S.undo=[];S.redo=[];S.dirty=false;S.wordSel=-1;S.capCache=null;
   S.proj.captions=Object.assign({},CAP_DEFAULT,S.defStyle||{},{enabled:false},S.proj.captions||{});
   $('#capTog').checked=!!S.proj.captions.enabled;
@@ -811,8 +826,8 @@ function setTab(t){S.tab=t;document.querySelectorAll('#tabs button').forEach(b=>
   $('#paneBroll').classList.toggle('on',t==='broll');$('#paneCap').classList.toggle('on',t==='cap');$('#paneCut').classList.toggle('on',t==='cut');$('#paneHook').classList.toggle('on',t==='hook');$('#paneThumb').classList.toggle('on',t==='thumb');$('#paneStk').classList.toggle('on',t==='stk');thShow(t==='thumb');$('#stkLayer').dataset.k='';drawStickers(main.currentTime);if(t==='stk')renderStkPanel();if(t==='cap')renderCapPanel();if(t==='cut')renderCut();if(t==='hook')renderHookPanel()}
 
 /* ---------- playback & preview sync ---------- */
-function applySpeed(){const v=1; // test plays at 1x only
-  main.defaultPlaybackRate=v;ov.defaultPlaybackRate=v;main.playbackRate=v;ov.playbackRate=v;$('#spdSel').value=String(v);
+function applySpeed(){const v=(S.proj&&S.proj.speed)||1;   // the preview plays at the project's speed (was stuck at 1x until 2026-12-25)
+  main.playbackRate=v;ov.defaultPlaybackRate=v;ov.playbackRate=v;$('#spdSel').value=String(v);
   $('#spdInfo').textContent=v!==1?`final length ${fmt(dur()/v)}`:''}
 $('#spdSel').onchange=e=>{if(!S.proj)return;pushUndo();const v=+e.target.value;if(v===1)delete S.proj.speed;else S.proj.speed=v;applySpeed();S.dirty=true;setStatus()};
 function seek(t){main.currentTime=Math.max(0,Math.min(dur(),t));sync();updatePlayhead()}
@@ -1463,7 +1478,7 @@ window.addEventListener('pointerup',()=>{if(!cDown)return;const d=cDown;cDown=nu
    the background blur is only added when rendered. Saved as the visuals project's "thumbEdit"; "render my edits" makes it
    (thumbnail.py --spec) and puts it in as the cover. Only the thumbnail changed? Then the Glorious video isn't re-rendered. */
 const TH={W:1080,H:1920,CREAM:'#FAF0E2',BLUSH:'#F0B2B0',BOX:'rgb(38,28,24)',ALPHA:0.74,BANG:1.25,
-  STICKERS:['','🤨','🙄','😏','🤭','😌','💅','🔥','😳','👀','🥂','💔'],img:{},emo:{},wcache:new Map(),box:null,curURL:null};
+  STICKERS:['','🤨','🙄','😏','🤭','😌','💅','🔥','😳','👀','🥂','💔','😂','🤣','😭','🥹','🥲','😅','🙃','😬','😱','😮','😲','🫢','🫣','🤯','😤','😡','🤬','😒','😑','😐','🤔','🧐','😩','😫','🥴','🤡','💀','😍','🥰','😘','💋','😇','🤗','🙈','🤷','🙏','👏','🙌','👑','💯','✨','🎉','🚩','💸','🍷','☕','🐆'],img:{},emo:{},wcache:new Map(),box:null,curURL:null};
 const thDir=()=>S.projFile.split('/').slice(0,2).join('/');
 const thDefault=()=>({src:'frame',t:+(main.currentTime||0).toFixed(3),headline:'',size:1,boxY:0.875,zoom:1,cx:0.5,cy:0.5,blur:true,grade:true,sticker:'',bang:false});
 const thSpec=()=>S.proj.thumbEdit||S.thDraft||(S.thDraft=thDefault());
@@ -1641,7 +1656,7 @@ const STK=()=>S.proj.stickers=S.proj.stickers||[],stkOf=st=>Object.assign({},STK
 const stkDir=()=>S.projFile.split('/').slice(0,3).join('/')+'/stickers';
 S.stkURL={};S.stkSel=null;
 async function stkURL(src){if(S.stkURL[src])return S.stkURL[src];try{return S.stkURL[src]=URL.createObjectURL(await S.vid.file(src))}catch{return null}}
-function stkBox(st){const tw=st.w*1080;let h;if(st.look==='card'){const bd=Math.max(4,Math.round(0.028*tw));h=(tw-2*bd)*st.ar+2*bd}else h=tw*st.ar;return[st.y-h/1920/2,st.y+h/1920/2]}
+function stkBox(st){const tw=st.w*1080;let h;if(st.look==='card'){const bd=Math.max(3,Math.round(0.012*tw));h=(tw-2*bd)*st.ar+2*bd}else h=tw*st.ar;return[st.y-h/1920/2,st.y+h/1920/2]}
 function stkCapY(st,y0=cfg().y){if(st.caps!=='move')return null;const [top,bot]=stkBox(st);   // same rule as glorious.py sticker_capy
   if(y0+0.07<top||y0-0.07>bot)return null;if(bot+0.06<=0.88)return r3(bot+0.06);if(top-0.06>=0.12)return r3(top-0.06);return null}
 const capMoveY=(ch,y)=>{for(const st0 of (S.proj.stickers||[])){const st=stkOf(st0);if(ch.words[0].s<st.b&&ch.words.at(-1).e>st.a){const v=stkCapY(st,y);if(v!=null)y=v}}return y};   // hook / end text move first, then stickers (same as glorious.py layout)
@@ -1662,7 +1677,7 @@ function drawStickers(t){const L=$('#stkLayer');if(!L)return;if(!S.proj){L.inner
       if(edit)d.onpointerdown=e=>stkDrag(e,i,d);L.appendChild(d)}}
   L.querySelectorAll('.stk').forEach(d=>{const x=stkOf(STK()[+d.dataset.i]||{}),tw=x.w*sw,[top,bot]=stkBox(x),hh=(bot-top)*sh,a=stkAnim(x,t),im=d.firstChild;
     Object.assign(d.style,{left:(x.x*sw-tw/2)+'px',top:(top*sh)+'px',width:tw+'px',height:hh+'px',opacity:a.o,transform:`translateY(${a.dy*sh}px) scale(${a.k})`});
-    if(x.look==='card'){const bd=Math.max(4,Math.round(0.028*x.w*1080))*sw/1080,r=0.05*tw;Object.assign(d.style,{background:'#fff',padding:bd+'px',borderRadius:r+'px',boxShadow:`0 ${0.014*tw}px ${0.045*tw}px rgba(0,0,0,.45)`,filter:''});im.style.borderRadius=Math.max(1,r-bd)+'px'}
+    if(x.look==='card'){const bd=Math.max(3,Math.round(0.012*x.w*1080))*sw/1080,r=0.04*tw;Object.assign(d.style,{background:'#fff',padding:bd+'px',borderRadius:r+'px',boxShadow:`0 ${0.014*tw}px ${0.045*tw}px rgba(0,0,0,.45)`,filter:''});im.style.borderRadius=Math.max(1,r-bd)+'px'}
     else{Object.assign(d.style,{background:'none',padding:'0',borderRadius:'0',boxShadow:'none',filter:x.look==='shadow'?`drop-shadow(0 ${0.014*tw}px ${0.03*tw}px rgba(0,0,0,.5))`:''});im.style.borderRadius='0'}
     const on=edit&&+d.dataset.i===S.stkSel;d.classList.toggle('sel',on);const rh=d.querySelector('.rh');if(rh)rh.style.display=on?'block':'none';
     d.classList.toggle('face',edit&&stkFace(x))})}
@@ -1700,7 +1715,7 @@ async function stkAdd(blob,name){if(!S.proj)return;
     try{const c=new OffscreenCanvas(bm.width,bm.height),g=c.getContext('2d');g.drawImage(bm,0,0);const W=bm.width-1,H=bm.height-1;opaque=[[0,0],[W,0],[0,H],[W,H]].every(([x,y])=>g.getImageData(x,y,1,1).data[3]>250)}catch{}bm.close()}catch{}
   const t=r2(Math.min(main.currentTime,Math.max(0,dur()-0.5))),gif=/\.gif$/i.test(n),w=gif?(opaque?0.42:0.36):ar<0.8?0.82:ar<1.4?0.55:0.42,hh=w*1080*ar/1920,pl=(S.proj.hookText||{}).place;
   let y=pl&&pl.chin?pl.chin+0.03+hh/2:0.62;y=Math.max(hh/2+0.02,Math.min(0.86-hh/2,y));
-  pushUndo();STK().push({src,a:t,b:r2(Math.min(dur(),t+3)),x:0.5,y:r3(y),w,ar:Math.round(ar*10000)/10000,anim:'pop',look:gif?(opaque?'card':'plain'):'shadow',caps:'move'});
+  pushUndo();STK().push({src,a:t,b:r2(Math.min(dur(),t+3)),x:0.5,y:r3(y),w,ar:Math.round(ar*10000)/10000,anim:'pop',look:'shadow',caps:'move'});
   S.stkSel=STK().length-1;if(S.tab!=='stk')setTab('stk');else renderStkPanel();$('#stkLayer').dataset.k='';renderStkTrack();stkChanged();
   toast(`Added ${escH(n)} at ${fmt(t)} for 3 s. Drag it on the video to place it.`,4500)}
 async function stkAddPath(p){try{stkAdd(await S.vid.file(p),p.split('/').pop())}catch{toast('Couldn’t open '+escH(p),5000)}}
@@ -1763,11 +1778,20 @@ async function renderStkPanel(){const el=$('#paneStk');if(!S.proj||S.tab!=='stk'
 /* ---------- save ---------- */
 // what the two project files on disk looked like when this video was opened: if Detailed cuts or a render by Claude changed them
 // since, saving this tab would quietly put back the old cuts (2026-11-11: nearly undid her silence work in 1108-9)
-async function diskSig(){const rd=async f=>{try{const o=JSON.parse(await (await S.vid.file(f)).text());return JSON.stringify([o.keep,o.renderedKeep,o.rendered,o.savedAt,o.cutKeep,o.noise,o.renderedNoise])}catch{return ''}};
+// Fields only a render writes (which clean/glorious video is current, what was last rendered): Save always takes them from disk,
+// so a tab opened before a render can't point the projects back at old, already-moved files (1218-6, 2026-12-22). A render alone
+// no longer counts as "changed outside this tab"; only edits do (cuts in Detailed cuts, stickers or visuals Claude added).
+const RENDER_CUT=['renderedKeep','renderedNoise','clean','voices'],RENDER_PROJ=['video','rendered','renderedSig','thumb','thumbRendered'];
+const EDIT_SKIP=new Set([...RENDER_CUT,...RENDER_PROJ,'status','sfx']);
+async function readDisk(f){try{return JSON.parse(await (await S.vid.file(f)).text())}catch{return null}}
+async function diskSig(){const rd=async f=>{const o=await readDisk(f);return o?JSON.stringify(Object.keys(o).sort().filter(k=>!EDIT_SKIP.has(k)).map(k=>[k,o[k]])):''};
   return (await rd(S.cutFile))+'|'+(await rd(S.projFile))}
 async function save(){
   if(!S.proj)return;
-  if(S.sig&&await diskSig()!==S.sig&&!confirm('This video was changed outside this tab after you opened it (new cuts in Detailed cuts, or a new render by Claude).\n\nSaving now would replace those with what this tab has, including the OLD cuts.\n\nOK = save anyway · Cancel = keep the newer version (then reload this page and redo your changes)'))return;slots().forEach(s=>s.line=lineFor(s.a,s.b));const now=new Date().toISOString();
+  if(S.sig&&await diskSig()!==S.sig&&!confirm('This video was edited outside this tab after you opened it (new cuts in Detailed cuts, or stickers/visuals Claude added). A render alone doesn’t count.\n\nSaving now would replace those with what this tab has, including the OLD cuts.\n\nOK = save anyway · Cancel = keep the newer version (then reload this page and redo your changes)'))return;slots().forEach(s=>s.line=lineFor(s.a,s.b));const now=new Date().toISOString();
+  {const dc=await readDisk(S.cutFile),dp=await readDisk(S.projFile);   // render fields from disk (see RENDER_CUT)
+   if(dc)for(const k of RENDER_CUT)if(k in dc)S.cut[k]=dc[k];
+   if(dp)for(const k of RENDER_PROJ)if(k in dp)S.proj[k]=dp[k]}
   if(S.cut.voices&&S.noise){const n=S.cut.noise||{};if(n.level!==S.noise)S.cut.noise={...n,level:S.noise,auto:false};S.cut.voice=voicePath(S.cut,S.noise)}
   const keep=S.keep.map(k=>[+k[0].toFixed(4),+k[1].toFixed(4)]),cutCh=!sameK(keep,S.cut.renderedKeep||[])||(S.noise||'standard')!==(S.cut.renderedNoise||'standard');
   S.cut.keep=keep;S.cut.status=cutCh?'edited':'rendered';S.cut.savedAt=now;

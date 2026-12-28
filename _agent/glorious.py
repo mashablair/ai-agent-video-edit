@@ -88,7 +88,7 @@ def stickers(p):
 def sticker_box(st,W,H):
     """(top, bottom) of the sticker's picture as fractions of the height (the card border counts, the shadow doesn't)."""
     tw=st["w"]*W
-    if st["look"]=="card": bd=max(4,round(0.028*tw)); h=(tw-2*bd)*st["ar"]+2*bd
+    if st["look"]=="card": bd=max(3,round(0.012*tw)); h=(tw-2*bd)*st["ar"]+2*bd
     else: h=tw*st["ar"]
     return st["y"]-h/H/2, st["y"]+h/H/2
 def sticker_capy(st,W,H,cap_y):
@@ -109,6 +109,8 @@ def sticker_png(st,W,H,out,fps=30):
         loop=sum(d for _,d in fr); n=max(1,round(loop*fps)); ends=[]; acc=0
         for _,d in fr: acc+=d; ends.append(acc)
         g=None; seq=out[:-4]+"_%04d.png"; cache={}
+        import glob as _g
+        for old in _g.glob(out[:-4]+"_[0-9][0-9][0-9][0-9].png"): os.remove(old)   # a reused work dir: a longer GIF from the last render in this slot would loop on (2026-12-22, BRAVO frames after "nope")
         for j in range(n):
             t=j/fps*loop/(n/fps); i=next((k for k,e in enumerate(ends) if t<e),len(fr)-1)
             if i not in cache: cache[i]=_sticker_draw(fr[i][0],st,W)
@@ -120,7 +122,7 @@ def _sticker_draw(im,st,W):
     from PIL import Image,ImageDraw,ImageFilter
     tw=max(8,round(st["w"]*W)); look=st["look"]
     if look=="card":
-        bd=max(4,round(0.028*tw)); r=round(0.05*tw); iw=tw-2*bd; ih=round(iw*im.height/im.width)
+        bd=max(3,round(0.012*tw)); r=round(0.04*tw); iw=tw-2*bd; ih=round(iw*im.height/im.width)
         pic=im.resize((iw,ih),Image.LANCZOS); m=Image.new("L",(iw,ih),0); ImageDraw.Draw(m).rounded_rectangle((0,0,iw-1,ih-1),max(1,r-bd),fill=255)
         from PIL import ImageChops; pic.putalpha(ImageChops.darker(pic.getchannel("A"),m))
         body=Image.new("RGBA",(tw,ih+2*bd),(0,0,0,0)); ImageDraw.Draw(body).rounded_rectangle((0,0,tw-1,ih+2*bd-1),r,fill=(255,255,255,255)); body.alpha_composite(pic,(bd,bd))
@@ -938,11 +940,11 @@ def chunk(pp,wd,n):
     if S["c"].get("enabled") and S["c"].get("engine","classic")!="glorious":
         sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import captions as _cap
         cp=os.path.join(wd,"cls.ass"); open(cp,"w").write(_cap.build_ass(S["p"],W,H)); cls=f"subtitles=filename={fesc(cp)}:fontsdir={fesc(FONTDIR)},"
-    f.append(f"[{last}]{cls}subtitles=filename={fesc(ap)}:fontsdir={fesc(FONTDIR)},setpts=(PTS-STARTPTS)/{SP},format=yuv420p[v]")
+    f.append(f"[{last}]{cls}subtitles=filename={fesc(ap)}:fontsdir={fesc(FONTDIR)},setpts=(PTS-STARTPTS)/{SP},scale=out_range=tv,format=yuv420p,tpad=stop_mode=clone:stop=6[v]")   # pad: a clean video whose picture ends 1-2 frames before its sound left the last chunk short (-shortest then clipped her last word); -frames:v caps it
     nfr=round(t1*fps/SP)-round(t0*fps/SP)   # cumulative rounding keeps chunks in sync with the sped-up audio
     fs=os.path.join(wd,f"glo_fv{n}.txt"); open(fs,"w").write(";\n".join(f))
     subprocess.run(["ffmpeg","-y","-v","error"]+inputs+["-/filter_complex",fs,"-map","[v]","-an","-c:v","libx264","-preset","medium","-crf","18",
-        "-pix_fmt","yuv420p","-r",str(fps),"-frames:v",str(nfr),"-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709",os.path.join(wd,f"glo_{n}.mp4")],check=True)
+        "-pix_fmt","yuv420p","-color_range","tv","-r",str(fps),"-frames:v",str(nfr),"-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709",os.path.join(wd,f"glo_{n}.mp4")],check=True)
     print(f"chunk {n}/{len(spans(S))-1} ok")
 
 # Sound effects (2026-11-11): project "sfx" = {enabled, volume, cues:[{t, sound, vol, why}]}; t = the moment the sound's
@@ -995,7 +997,7 @@ def assemble(pp,wd,out):
         fl.append("[1:a]aresample=48000,aformat=channel_layouts=stereo[v];[v]"+"".join(f"[s{i}]" for i in range(len(cues)))+f"amix=inputs={len(cues)+1}:normalize=0:duration=first"+(f",atempo={SP}" if SP!=1 else "")+"[a]")
         au=["-filter_complex",";".join(fl),"-c:a","aac","-b:a","192k"]; amap=["-map","[a]"]
     subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-i",S["src"]]+extra+["-map","0:v"]+amap+["-c:v","copy"]+au+
-                    ["-map_metadata","-1","-movflags","+faststart","-shortest",out],check=True)
+                    ["-map_metadata","-1","-movflags","+faststart","-t",f"{round(S['dur']*S['fps']/SP)/S['fps']:.4f}",out],check=True)   # exact length, not -shortest (it cut the padded last frame when the audio ends mid-frame)
     if cues: print(f"sound effects: {len(cues)} mixed in")
     nf=subprocess.run(["ffprobe","-v","error","-count_packets","-select_streams","v","-show_entries","stream=nb_read_packets","-of","csv=p=0",out],capture_output=True,text=True).stdout.strip()
     print("assembled",out,"frames",nf,"expected",round(S["dur"]*S["fps"]/SP),f"(speed {SP}x)")
