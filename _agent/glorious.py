@@ -951,11 +951,46 @@ def chunk(pp,wd,n):
 # loudest point lands on (the accent word arriving, the whip, the B-roll cut), in the clean video's time. Sounds and their
 # hit offsets / level matches are in _agent/sfx/sfx.json (Mixkit files in sfx/mixkit/, self-made fallbacks in sfx/synth/).
 SFXDIR=os.path.join(HERE,"sfx")
+# Her sound library (2026-12-28): Sounds/<role>/ at the top of her folder, like Stickers/. Any audio file she drops in a
+# role folder is used for that role (several = they take turns, for variety); an empty folder falls back to the approved
+# Mixkit sound in _agent/sfx. Her files are levelled automatically to the approved volume of that role and lined up on
+# their loudest moment, so she never has to trim or adjust them.
+SOUNDS=os.path.join(VID,"Sounds")
+ROLES={"accent":"whoosh","broll":"whoosh_soft","zoom":"swish","sticker":"pop","card":"pop","keyword":"ding","end":"ding","money":"kaching"}
+AUDIO_EXT=(".wav",".mp3",".m4a",".aif",".aiff",".caf",".flac",".ogg",".aac")
 def sfx_lib():
     M={k:v for k,v in json.load(open(os.path.join(SFXDIR,"sfx.json"))).items() if not k.startswith("_")}
     for k,v in M.items():
         if not os.path.exists(os.path.join(SFXDIR,v["file"])): v.update(file=f"synth/{k}.wav",hit=0.0,gain_db=0.0)   # fallback
+        v["path"]=os.path.join(SFXDIR,v["file"])
     return M
+def _snd_measure(path):
+    """(hit s, level dB) of a short sound: its loudest 20 ms and the RMS of the 120 ms around it."""
+    import numpy as np
+    raw=subprocess.run(["ffmpeg","-v","error","-i",path,"-ac","1","-ar","24000","-f","f32le","-"],capture_output=True).stdout
+    x=np.frombuffer(raw,dtype=np.float32)
+    if not len(x): return 0.0,-60.0
+    w=480; e=np.convolve(x*x,np.ones(w)/w,mode="same"); i=int(e.argmax())
+    seg=x[max(0,i-1440):i+1440]; return round(i/24000,3), float(10*np.log10(max(1e-10,(seg*seg).mean())))
+def sfx_role_files(role):
+    d=os.path.join(SOUNDS,role)
+    return sorted(os.path.join(d,f) for f in os.listdir(d) if f.lower().endswith(AUDIO_EXT) and not f.startswith(".")) if os.path.isdir(d) else []
+def sfx_resolve(c,M):
+    """(path, hit, gain) for a cue: her file (c["file"], levelled to the role's approved sound) or the library sound."""
+    m=M[c["sound"]]
+    f=c.get("file"); fp=os.path.join(VID,f) if f else None
+    if not fp or not os.path.exists(fp): return m["path"],m["hit"],10**(max(-6,min(6,m["gain_db"]))/20)
+    cache_p=os.path.join(HERE,"tmp","sfx_levels.json")
+    try: cache=json.load(open(cache_p))
+    except Exception: cache={}
+    def meas(path):
+        k=f"{path}|{os.path.getmtime(path)}"
+        if k not in cache: cache[k]=_snd_measure(path)
+        return cache[k]
+    h,lv=meas(fp); _,ref=meas(m["path"])
+    os.makedirs(os.path.dirname(cache_p),exist_ok=True); json.dump(cache,open(cache_p,"w"))
+    db=ref+max(-6,min(6,m["gain_db"]))-lv
+    return fp,h,10**(max(-24,min(18,db))/20)
 def sfx_auto(pp,dry=False):
     """Plan the sound effects (the rules of the 1108-4 demo she approved the volume of): a whoosh as each accent word rises
     in, a swish on whip zooms, a soft whoosh into each B-roll burst, a pop on list cards, a ka-ching on money amounts, a
@@ -971,29 +1006,40 @@ def sfx_auto(pp,dry=False):
         if sl["a"]-prev>0.2: C.append((sl["a"],"whoosh_soft",0.20,f"B-roll {sl['clip']}",1))
         prev=sl["b"]
     for tl in S["tiles"]: C.append((tl["a"]+0.1,"pop",0.30,f"card {tl.get('text','')}",3))
+    for st in P.get("stickers") or []: C.append((st["a"]+0.05,"pop",0.30,f"sticker {os.path.basename(st.get('src',''))}",3))   # 2026-12-28
     et=hook_text(S,"endText")
     if et: C.append((et["a"]+0.15,"ding",0.22,"end text",4))
     for w in S["words"]:
         if w.get("emph")=="num" and "$" in w["w"]: C.append((w["s"],"kaching",0.22,f"money {w['w']}",3))
         if re.match(r'^["\u201c][^"\u201d]+["\u201d]',w["w"]): C.append((w["s"]+0.1,"ding",0.22,f"comment keyword {w['w']}",4))
+    man=[c for c in ((P.get("sfx") or {}).get("cues") or []) if c.get("manual")]   # her/Claude's hand-placed sounds (Sounds/miscl/), kept on every re-plan
+    C=[c for c in C if all(abs(c[0]-m["t"])>=1.0 for m in man)]
     C.sort(key=lambda c:(-c[4],c[0])); keep=[]
     for c in C:
         if all(abs(c[0]-k[0])>=1.0 for k in keep): keep.append(c)
     cues=[{"t":round(t,3),"sound":n,"vol":v,"why":y} for t,n,v,y,_ in sorted(keep)]
-    for c in cues: print(f"  {c['t']:7.2f}  {c['sound']:<11} {c['why']}")
+    turn={}
+    for c in cues:   # her own sounds for this role, taking turns (Sounds/<role>/)
+        role={"accent":"accent","B-roll":"broll","whip":"zoom","card":"card","sticker":"sticker","end":"end","comment":"keyword","money":"money"}[c["why"].split(" ")[0]]
+        fs=sfx_role_files(role); c["role"]=role
+        if fs: c["file"]=os.path.relpath(fs[turn.get(role,0)%len(fs)],VID); turn[role]=turn.get(role,0)+1
+    cues=sorted(cues+man,key=lambda c:c["t"])
+    for c in cues: print(f"  {c['t']:7.2f}  {c['sound']:<11} {c['why']}"+(f"  [{os.path.basename(c['file'])}]" if c.get("file") else ""))
     if dry: return
     P["sfx"]=dict(P.get("sfx") or {"enabled":True,"volume":1.0},cues=cues); json.dump(P,open(pp,"w"),indent=1)
 
 def assemble(pp,wd,out):
     S=load(pp); N=len(spans(S)); lst=os.path.join(wd,"glol.txt"); open(lst,"w").write("".join(f"file 'glo_{n}.mp4'\n" for n in range(N)))
-    SP=float(S["p"].get("speed",1.0) or 1.0); X=S["p"].get("sfx") or {}; cues=[c for c in X.get("cues",[]) if c.get("sound")] if X.get("enabled",True) else []
+    SP=float(S["p"].get("speed",1.0) or 1.0); X=S["p"].get("sfx") or {}; cues=[c for c in X.get("cues",[]) if c.get("sound") and not c.get("off")] if X.get("enabled",True) else []   # off = she deleted it in the Sounds tab
     extra=[]; au=["-c:a","copy"] if SP==1 else ["-af",f"atempo={SP}","-c:a","aac","-b:a","192k"]; amap=["-map","1:a"]
     if cues:   # mix the sound effects under her voice (then speed up the whole mix, so they stay in sync)
         M=sfx_lib(); g=float(X.get("volume",1.0)); fl=[]
         for i,c in enumerate(cues):
-            m=M[c["sound"]]; st=max(0,c["t"]-m["hit"]); v=float(c.get("vol",0.25))*g*10**(max(-6,min(6,m["gain_db"]))/20)
-            extra+=["-i",os.path.join(SFXDIR,m["file"])]
-            fl.append(f"[{i+2}:a]aresample=48000,aformat=channel_layouts=stereo,volume={v:.3f},adelay={int(st*1000)}:all=1[s{i}]")
+            fp,hit,gn=sfx_resolve(c,M); st=max(0,c["t"]-hit); v=float(c.get("vol",0.25))*g*gn
+            extra+=["-i",fp]
+            cut=""   # "dur": play only this long after the hit, fading out (a long cheer or boom, 2026-12-28)
+            if c.get("dur"): e=hit+float(c["dur"]); cut=f"atrim=0:{e:.3f},afade=t=out:st={max(0,e-0.35):.3f}:d=0.35,"
+            fl.append(f"[{i+2}:a]{cut}aresample=48000,aformat=channel_layouts=stereo,volume={v:.3f},adelay={int(st*1000)}:all=1[s{i}]")
         fl.append("[1:a]aresample=48000,aformat=channel_layouts=stereo[v];[v]"+"".join(f"[s{i}]" for i in range(len(cues)))+f"amix=inputs={len(cues)+1}:normalize=0:duration=first"+(f",atempo={SP}" if SP!=1 else "")+"[a]")
         au=["-filter_complex",";".join(fl),"-c:a","aac","-b:a","192k"]; amap=["-map","[a]"]
     subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-i",S["src"]]+extra+["-map","0:v"]+amap+["-c:v","copy"]+au+

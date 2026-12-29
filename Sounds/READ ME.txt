@@ -1,0 +1,25 @@
+Your sound effects (2026-12-28). Every video's sounds come from here.
+
+One folder per moment:
+  accent/   a big accent word rises in behind you
+  broll/    a B-roll burst starts
+  zoom/     a whip zoom on a big line
+  sticker/  a sticker or GIF pops in (main videos and trials)
+  card/     a list card pops in
+  keyword/  the comment keyword ("choose")
+  end/      the end text (call to action) appears
+  money/    a dollar amount
+
+Drop any sound file (mp3, wav, m4a, aif) into a folder and it is used from the next render.
+Several files in one folder take turns, so the video doesn't repeat one sound.
+To replace a sound, delete the "current ..." file in that folder and drop yours in.
+An empty folder goes back to the original sound.
+You don't need to trim or adjust them: the volume is matched automatically and the loudest
+moment of the sound lands on the beat.
+After a change, say "render my edits for <name>" to hear it on a video.
+
+miscl/  special sounds placed by hand, only where a moment earns it (boom on a mic-drop line, crowd cheer
+        on a win, glass break / can crash on a shock, magic swell or impact on a reveal, clinks on a toast,
+        stapler on "done", jet fly-by on someone leaving). Claude picks them case by case; they are never
+        added automatically. Drop more here any time; name them "what - detail" so it's clear what they are.
+masha-sounds/  your original downloads (zips included), kept as they are.

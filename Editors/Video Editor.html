@@ -97,6 +97,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side,380px);min-heig
 #paneThumb{overflow:auto;padding:14px;display:none}
 #paneThumb.on{display:block}
 #paneStk{overflow:auto;padding:14px;display:none}
+#paneSfx{overflow:auto;padding:14px;display:none}#paneSfx.on{display:block}
+#paneSfx h4{margin:16px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+#paneSfx .ctl{display:flex;align-items:center;gap:8px;margin:7px 0}#paneSfx .ctl>label{width:78px;flex:none;color:var(--mute);font-size:13px}#paneSfx .ctl input[type=number]{width:76px}
+#paneSfx .seg button{border:0;border-radius:0;padding:5px 9px;font-size:12.5px}#paneSfx .seg button.on{background:var(--accent);color:#111}
+.sfxrow{display:flex;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;margin:5px 0;cursor:pointer;font-size:13px}.sfxrow.on{border-color:var(--accent)}.sfxrow.off{opacity:.5}
+.sfxlib{display:flex;gap:8px;align-items:center;padding:4px 6px;border:1px solid var(--line);border-radius:8px;margin:4px 0;font-size:13px}.sfxlib button{padding:3px 9px;font-size:12px}
+#sfxTrack{position:absolute;top:212px;left:0;right:0;height:22px;border-radius:6px;background:repeating-linear-gradient(90deg,#26242a 0 40px,#222026 40px 80px)}
+#sfxTrack.mute{opacity:.45}
+#sfxTrack>span{position:absolute;left:8px;top:4px;font-size:11px;color:var(--mute);pointer-events:none}
+.sx{position:absolute;top:2px;height:18px;max-width:120px;border-radius:9px;background:#4a2d5e;border:1px solid #a77bd1;color:#fff;font-size:10.5px;line-height:16px;padding:0 7px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;transform:translateX(-6px)}
+.sx.man{background:#5e2d48;border-color:#e0457b}.sx.off{opacity:.35;text-decoration:line-through}.sx.sel{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
 #paneStk.on{display:block}
 #paneStk h4{margin:16px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 #paneStk .ctl{display:flex;align-items:center;gap:8px;margin:7px 0}
@@ -214,7 +225,7 @@ aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-h
 footer{border-top:1px solid var(--line);background:var(--bg)}
 #tlTools{display:flex;align-items:center;gap:10px;padding:6px 16px;color:var(--mute);font-size:13px}
 #tlTools .grow{flex:1}
-#scroller{overflow-x:auto;overflow-y:hidden;position:relative;height:230px;padding-bottom:6px}
+#scroller{overflow-x:auto;overflow-y:hidden;position:relative;height:256px;padding-bottom:6px}
 #canvas{position:relative;height:100%;user-select:none}
 #ruler{position:absolute;top:0;left:0;right:0;height:24px;cursor:pointer;border-bottom:1px solid var(--line)}
 .tick{position:absolute;top:10px;width:1px;height:6px;background:#444}
@@ -290,7 +301,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     </section>
     <aside>
       <div id="sideGrip" title="Drag to make the panel wider or narrower (double-click to reset)"></div>
-      <div id="tabs"><button data-tab="cut">Cut</button><button data-tab="broll" class="on">B-roll</button><button data-tab="cap">Captions</button><button data-tab="hook">Hook &amp; end</button><button data-tab="stk">Stickers</button><button data-tab="thumb">Thumbnail</button></div>
+      <div id="tabs"><button data-tab="cut">Cut</button><button data-tab="broll" class="on">B-roll</button><button data-tab="cap">Captions</button><button data-tab="hook">Hook &amp; end</button><button data-tab="stk">Stickers</button><button data-tab="sfx">Sounds</button><button data-tab="thumb">Thumbnail</button></div>
       <div id="paneCut"><div id="cutBan"></div><div id="cutHead"></div><div id="cutAct"></div><div id="cutText"></div>
         <div class="muted small" style="padding:8px 14px;border-top:1px solid var(--line)">Click a word to jump there. Drag across words to select. <kbd>⌫</kbd> cut · <kbd>R</kbd> restore · click a <span style="border-left:2px solid #5a6168;padding-left:3px">join</span> to shorten or lengthen its pause · click a <span style="color:#8fb3c9;font-weight:700;font-size:11px">· 0.7s</span> silence to trim it. Captions and B-roll move with your cuts.</div></div>
       <div class="pane on" id="paneBroll">
@@ -307,6 +318,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
       <div id="paneCap"></div>
       <div id="paneHook"></div>
       <div id="paneStk"></div>
+      <div id="paneSfx"></div>
       <div id="paneThumb"></div>
     </aside>
   </main>
@@ -325,6 +337,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
         <div id="brollTrack" title="Double-click an empty spot to add B-roll"></div>
         <div id="faceTrack"><span>Your video</span><div id="marks"></div></div>
         <div id="stkTrack" title="Stickers: drag one to move it, drag its edges to change how long it shows"><span>Stickers</span></div>
+        <div id="sfxTrack" title="Sounds: drag a ♪ to move it, click it to change it"><span>Sounds</span></div>
         <div id="playhead"></div>
       </div>
     </div>
@@ -445,6 +458,8 @@ const main=(()=>{
       buf=S.vbuf[S.noise]=await ctx.decodeAudioData(await (await S.vid.file(voicePath(c,S.noise))).arrayBuffer());
       const url=URL.createObjectURL(await S.vid.file(c.proxy));
       V.forEach(v=>{v.src=url;v._i=null;v._go=false});
+      {const cr=c.crop,W=c.w||1,H=c.h||1; // her BIGVU-style crop: show exactly what the render keeps
+       V.forEach(v=>Object.assign(v.style,cr?{objectFit:'fill',left:-cr[0]/cr[2]*100+'%',top:-cr[1]/cr[3]*100+'%',width:W/cr[2]*100+'%',height:H/cr[3]*100+'%',inset:'auto'}:{objectFit:'',left:'',top:'',width:'',height:'',inset:''}))}
       await Promise.all(V.map(v=>new Promise(r=>{if(v.readyState>=1)r();else v.onloadedmetadata=r})));
       P.t=0;cur=0;showing=null;V[0]._i=0;show(V[0]);V[0].currentTime=K.length?K[0][0]:0;st=newStats()},
     async setVoice(level){const f=voicePath(S.cut,level);if(!S.vbuf[level])S.vbuf[level]=await ctx.decodeAudioData(await (await S.vid.file(f)).arrayBuffer());
@@ -587,9 +602,9 @@ async function thumbURL(id){if(!S.thumbs[id]){try{S.thumbs[id]=URL.createObjectU
 /* ---------- state helpers ---------- */
 const slots=()=>S.proj?S.proj.slots:[];
 const dur=()=>S.proj?(S.proj.duration||main.duration||0):0;
-function snapshot(){return JSON.stringify({keep:S.keep,duration:S.proj.duration,slots:slots(),captions:S.proj.captions,words:S.proj.words,zooms:S.proj.zooms||[],tiles:S.proj.tiles||[],hookText:S.proj.hookText||null,endText:S.proj.endText||null,accents:S.proj.accents||[],accentStyle:S.proj.accentStyle||{},speed:S.proj.speed||1,thumbEdit:S.proj.thumbEdit||null,stickers:S.proj.stickers||[]})}
+function snapshot(){return JSON.stringify({keep:S.keep,duration:S.proj.duration,slots:slots(),captions:S.proj.captions,words:S.proj.words,zooms:S.proj.zooms||[],tiles:S.proj.tiles||[],hookText:S.proj.hookText||null,endText:S.proj.endText||null,accents:S.proj.accents||[],accentStyle:S.proj.accentStyle||{},speed:S.proj.speed||1,thumbEdit:S.proj.thumbEdit||null,stickers:S.proj.stickers||[],sfx:S.proj.sfx||null})}
 function pushUndo(){S.undo.push(snapshot());if(S.undo.length>200)S.undo.shift();S.redo=[]}
-function restore(js){const i=S.sel?slots().indexOf(S.sel):-1;const o=JSON.parse(js);if(o.keep&&!sameK(o.keep,S.keep)){S.keep=o.keep;S.proj.duration=o.duration;main.setKeep(S.keep,Math.min(main.currentTime,o.duration));S.csel=null;S.cjoin=null;S.cpause=null;finalStart()}S.proj.slots=o.slots;S.proj.captions=o.captions;S.proj.words=o.words;S.proj.zooms=o.zooms||[];S.proj.tiles=o.tiles||[];S.proj.hookText=o.hookText||undefined;S.proj.endText=o.endText||undefined;S.proj.accents=o.accents||[];S.proj.accentStyle=o.accentStyle||{};if(S.tab==='hook')renderHookPanel();S.proj.stickers=o.stickers||[];if(S.stkSel!=null&&!S.proj.stickers[S.stkSel])S.stkSel=null;$('#capBox').dataset.key='';$('#stkLayer').dataset.k='';if(S.tab==='stk')renderStkPanel();if(o.thumbEdit)S.proj.thumbEdit=o.thumbEdit;else delete S.proj.thumbEdit;if(S.tab==='thumb'){renderThumbPanel();drawThumb()}if(o.speed&&o.speed!==1)S.proj.speed=o.speed;else delete S.proj.speed;applySpeed();
+function restore(js){const i=S.sel?slots().indexOf(S.sel):-1;const o=JSON.parse(js);if(o.keep&&!sameK(o.keep,S.keep)){S.keep=o.keep;S.proj.duration=o.duration;main.setKeep(S.keep,Math.min(main.currentTime,o.duration));S.csel=null;S.cjoin=null;S.cpause=null;finalStart()}S.proj.slots=o.slots;S.proj.captions=o.captions;S.proj.words=o.words;S.proj.zooms=o.zooms||[];S.proj.tiles=o.tiles||[];S.proj.hookText=o.hookText||undefined;S.proj.endText=o.endText||undefined;S.proj.accents=o.accents||[];S.proj.accentStyle=o.accentStyle||{};if(S.tab==='hook')renderHookPanel();S.proj.stickers=o.stickers||[];if(o.sfx)S.proj.sfx=o.sfx;if(S.sfxSel!=null&&!(S.proj.sfx&&S.proj.sfx.cues[S.sfxSel]))S.sfxSel=null;if(S.tab==='sfx')renderSfxPanel();if(S.stkSel!=null&&!S.proj.stickers[S.stkSel])S.stkSel=null;$('#capBox').dataset.key='';$('#stkLayer').dataset.k='';if(S.tab==='stk')renderStkPanel();if(o.thumbEdit)S.proj.thumbEdit=o.thumbEdit;else delete S.proj.thumbEdit;if(S.tab==='thumb'){renderThumbPanel();drawThumb()}if(o.speed&&o.speed!==1)S.proj.speed=o.speed;else delete S.proj.speed;applySpeed();
   S.sel=S.proj.slots[i]||null;S.capCache=null;lastChunk=null;$('#capBox').dataset.key='';$('#capTog').checked=!!S.proj.captions.enabled;markDirty();renderCut();applyCapStyle();sync()}
 function beginEdit(){if(S.editing===null&&S.proj)S.editing=snapshot()}
 function endEdit(){if(S.editing!==null){const now=snapshot();if(now!==S.editing){S.undo.push(S.editing);S.redo=[]}S.editing=null;setStatus()}}
@@ -658,7 +673,7 @@ function renderTimeline(){
   if(eb.enabled&&eb.text.trim())mk+=`<div class="mk eb" data-mk="eb" style="left:${eb.a*pps}px;width:${Math.max(30,(eb.b-eb.a)*pps)}px" title="End text: ${escH(eb.text)}">End · ${escH(eb.text.replace(/[*|]/g,' '))}</div>`;
   (S.proj.accents||[]).forEach((x,i)=>mk+=`<div class="mk ac" data-mk="${i}" style="left:${x.a*pps}px;width:${Math.max(30,(x.b-x.a)*pps)}px" title="Accent word">${escH(x.text.replace(/\|/g,' '))}</div>`);
   $('#marks').innerHTML=mk;
-  renderStkTrack();
+  renderStkTrack();renderSfxTrack();
   $('#marks').querySelectorAll('.mk').forEach(el=>el.onclick=e=>{e.stopPropagation();const k=el.dataset.mk,it=k==='hb'?hbox():k==='eb'?hbox('endText'):S.proj.accents[+k];setTab('hook');seek(it.a+(k==='hb'||k==='eb'?1:0.8))});
   const cov=L.reduce((n,s)=>n+s.b-s.a,0);
   $('#cov').innerHTML=`B-roll <b style="color:var(--text)">${cov.toFixed(1)}s</b> of ${D.toFixed(1)}s · <b style="color:var(--text)">${Math.round(cov/(D||1)*100)}%</b> · ${L.length} clips`;
@@ -825,7 +840,7 @@ $('#wordsTrack').ondblclick=e=>{const w=e.target.closest('.w');if(!w)return;S.wo
   setTimeout(()=>{const i=$('#weText');if(i){i.focus();i.select()}},0)};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function setTab(t){S.tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  $('#paneBroll').classList.toggle('on',t==='broll');$('#paneCap').classList.toggle('on',t==='cap');$('#paneCut').classList.toggle('on',t==='cut');$('#paneHook').classList.toggle('on',t==='hook');$('#paneThumb').classList.toggle('on',t==='thumb');$('#paneStk').classList.toggle('on',t==='stk');thShow(t==='thumb');$('#stkLayer').dataset.k='';drawStickers(main.currentTime);if(t==='stk')renderStkPanel();if(t==='cap')renderCapPanel();if(t==='cut')renderCut();if(t==='hook')renderHookPanel()}
+  $('#paneBroll').classList.toggle('on',t==='broll');$('#paneCap').classList.toggle('on',t==='cap');$('#paneCut').classList.toggle('on',t==='cut');$('#paneHook').classList.toggle('on',t==='hook');$('#paneThumb').classList.toggle('on',t==='thumb');$('#paneStk').classList.toggle('on',t==='stk');$('#paneSfx').classList.toggle('on',t==='sfx');if(t==='sfx')renderSfxPanel();thShow(t==='thumb');$('#stkLayer').dataset.k='';drawStickers(main.currentTime);if(t==='stk')renderStkPanel();if(t==='cap')renderCapPanel();if(t==='cut')renderCut();if(t==='hook')renderHookPanel()}
 
 /* ---------- playback & preview sync ---------- */
 function applySpeed(){const v=(S.proj&&S.proj.speed)||1;   // the preview plays at the project's speed (was stuck at 1x until 2026-12-25)
@@ -856,9 +871,10 @@ function updatePlayhead(){
 (function tick(){
   if(S.proj&&!main.paused){
     if(S.playUntil&&main.currentTime>=S.playUntil){main.pause();S.playUntil=null}
-    sync();updatePlayhead();if(S.tab==='thumb')drawThumb();
+    sync();updatePlayhead();sfxTick();if(S.tab==='thumb')drawThumb();
     const sc=$('#scroller'),x=main.currentTime*S.pps;if(x<sc.scrollLeft+40||x>sc.scrollLeft+sc.clientWidth-80)sc.scrollLeft=x-120;
   }
+  else sfxTick();
   requestAnimationFrame(tick)})();
 main.addEventListener('seeked',()=>{sync();updatePlayhead();thFollow()});
 main.addEventListener('pause',()=>{S.playUntil=null;thFollow()});
@@ -1409,7 +1425,9 @@ function applyKeep(nk,at){nk=normKeep(nk);const r=remapVisuals(S.keep,nk);S.keep
   main.setKeep(nk,at!=null?at:Math.min(main.currentTime,S.proj.duration));
   S.capCache=null;lastChunk=null;$('#capBox').dataset.key='';return r}
 function cutEdit(label,fn,hearRaw){
-  if(!S.rawOK){toast('Your raw video isn’t in the folder, so cut changes can’t be rendered. Put it back first.',6000);return}
+  if(!S.rawOK){   // look again: she may have put the raw back (or the folder changed) since the video was opened (2026-12-28)
+    S.vid.has(S.cut.src).then(ok=>{S.rawOK=ok;if(ok){$('#cutBan').style.display='none';cutEdit(label,fn,hearRaw)}
+      else toast('Your raw video isn’t in the folder ('+S.cut.src+'), so cut changes can’t be rendered. Put it back first.',8000)});return}
   const before=snapshot(),nk=fn(cloneK(S.keep));
   if(!nk){toast('There’s no more pause in the original here.');return}
   if(sameK(normKeep(nk),S.keep)){toast('Nothing to change there.');return}
@@ -1810,6 +1828,107 @@ window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.retu
 $('#hudCopy').onclick=()=>{const s=main.stats();navigator.clipboard.writeText('Playback test: '+$('#hud').textContent+` | ${main.pieces()} pieces, ${main.segCount()} swaps, ${s.frames} frames, worst sync ${Math.round(s.syncMax*1000)} ms, worst late ${Math.round(s.lateMax)} ms, hard seeks ${s.hard}`);toast('Copied. Paste it to Claude.')};
 $('#hudReset').onclick=()=>main.reset();
 $('#saveBtn').onclick=save;$('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
+/* ---------- Sounds tab (2026-12-28) ----------
+   project.sfx={enabled,volume,cues:[{t,sound,file?,vol,dur?,why,manual?,off?}]}. sound = the library sound whose approved level a cue
+   matches (_agent/sfx/sfx.json); file = her sound in Sounds/ (levelled to that, like glorious.py sfx_resolve). Automatic cues are
+   re-planned on every render; a cue she adds, moves or changes here becomes manual:true and is kept; deleting an automatic one keeps
+   it as off:true so the re-plan doesn't bring it back. */
+const SND_LIB='Sounds',SND_ROLES={accent:'whoosh',broll:'whoosh_soft',zoom:'swish',sticker:'pop',card:'pop',keyword:'ding',end:'ding',money:'kaching'};
+const SND_EXT=/\.(wav|mp3|m4a|aif|aiff|caf|flac|ogg|aac)$/i,SND_SKIP=new Set(['masha-sounds']);
+const SND_NAME={accent:'Accent word',broll:'B-roll',zoom:'Whip zoom',sticker:'Sticker',card:'List card',keyword:'Comment keyword',end:'End text',money:'Money',miscl:'Special (miscl)'};
+S.sfxSel=null;
+const SFX=()=>{const x=S.proj.sfx=S.proj.sfx||{enabled:true,volume:1,cues:[]};x.cues=x.cues||[];return x};
+var sctx=null,SREF=null,sLast=null,SBUF={},SMEAS=new WeakMap(),SPREP={},SLIVE=[];   // var: the playback loop calls sfxTick before this line runs
+function sAC(){if(!sctx)sctx=new AudioContext();if(sctx.state!=='running')sctx.resume().catch(()=>{});return sctx}
+function sBuf(p){return SBUF[p]=SBUF[p]||(async()=>sAC().decodeAudioData(await (await S.vid.file(p)).arrayBuffer()))().catch(e=>{delete SBUF[p];throw e})}
+function sMeas(b){let m=SMEAS.get(b);if(m)return m;   // same as glorious.py _snd_measure: loudest 20 ms, RMS of the 120 ms around it
+  const sr=b.sampleRate,n=b.length,ch=b.numberOfChannels,cs=new Float64Array(n+1);
+  for(let i=0;i<n;i++){let v=0;for(let c=0;c<ch;c++)v+=b.getChannelData(c)[i];v/=ch;cs[i+1]=cs[i]+v*v}
+  const w=Math.max(1,Math.round(0.01*sr));let bi=0,be=-1;for(let i=0;i<n;i+=8){const e=cs[Math.min(n,i+w)]-cs[Math.max(0,i-w)];if(e>be){be=e;bi=i}}
+  const h=Math.round(0.06*sr),a=Math.max(0,bi-h),z=Math.min(n,bi+h),ms=(cs[z]-cs[a])/Math.max(1,z-a);
+  m={hit:bi/sr,db:10*Math.log10(Math.max(1e-10,ms)),len:n/sr};SMEAS.set(b,m);return m}
+async function sRef(){if(SREF)return SREF;try{SREF=JSON.parse(await (await S.vid.file('_agent/sfx/sfx.json')).text())}catch{SREF={}}return SREF}
+async function sLibPath(k){const R=await sRef(),m=R[k];if(!m)return null;const p='_agent/sfx/'+m.file;return (await S.vid.has(p))?p:'_agent/sfx/synth/'+k+'.wav'}
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+async function sResolve(c){const R=await sRef(),m=R[c.sound]||R.pop||{gain_db:0,hit:0},lp=await sLibPath(R[c.sound]?c.sound:'pop'),g0=10**(cl(m.gain_db||0,-6,6)/20);
+  if(!c.file||!(await S.vid.has(c.file))){const b=await sBuf(lp);return{b,hit:m.hit||0,g:g0}}
+  const b=await sBuf(c.file),M=sMeas(b),ref=sMeas(await sBuf(lp));return{b,hit:M.hit,g:10**(cl(ref.db+cl(m.gain_db||0,-6,6)-M.db,-24,18)/20)}}
+const sKey=c=>(c.file||'')+'|'+c.sound;
+function sfxPrep(){if(!S.proj||!S.proj.sfx)return;for(const c of S.proj.sfx.cues||[]){const k=sKey(c);if(!(k in SPREP)){SPREP[k]=null;sResolve(c).then(r=>SPREP[k]=r).catch(()=>{})}}}
+function sPlay(r,vol,dur,from=0){const ac=sAC(),src=ac.createBufferSource(),g=ac.createGain();src.buffer=r.b;src.connect(g);g.connect(ac.destination);
+  const v=vol*r.g,now=ac.currentTime;g.gain.setValueAtTime(v,now);
+  if(dur){const e=r.hit+dur-from;if(e>0.35){g.gain.setValueAtTime(v,now+e-0.35);g.gain.linearRampToValueAtTime(0,now+e)}src.start(now,from,Math.max(0.05,e))}else src.start(now,from);
+  SLIVE.push(src);src.onended=()=>{const i=SLIVE.indexOf(src);if(i>=0)SLIVE.splice(i,1)}}
+function sStopAll(){SLIVE.splice(0).forEach(s=>{try{s.stop()}catch{}})}
+function sfxTick(){if(!SLIVE)return;if(!S.proj||main.paused){if(sLast!=null)sStopAll();sLast=null;return}
+  const t=main.currentTime,X=S.proj.sfx;if(!X||X.enabled===false){sLast=t;return}
+  if(sLast==null||t<sLast||t-sLast>0.5){sLast=t;return}   // just started or jumped: don't fire what's behind us
+  const sp=main.playbackRate||1;
+  for(const c of X.cues||[]){if(c.off)continue;const r=SPREP[sKey(c)];if(!r)continue;const st=c.t-r.hit;
+    if(st>sLast&&st<=t)sPlay(r,(+c.vol||0.25)*(+X.volume||1),c.dur?+c.dur/sp:0)}
+  sLast=t}
+const sName=c=>c.file?c.file.split('/').pop().replace(SND_EXT,'').replace(/^masha /,''):(c.sound||'').replace('_',' ');
+const sRole=c=>c.file?(c.file.split('/')[1]||''):({whoosh:'accent',whoosh_soft:'broll',swish:'zoom',pop:'sticker',ding:'keyword',kaching:'money'}[c.sound]||'');
+function sTouch(c){if(!c.manual){c.manual=true;c.why=(c.why||'')+(c.why?' · ':'')+'changed in the editor'}}
+function sfxChanged(){S.dirty=true;setStatus();renderSfxTrack();renderSfxPanel()}
+function renderSfxTrack(){const tr=$('#sfxTrack');if(!tr||!S.proj)return;tr.querySelectorAll('.sx').forEach(x=>x.remove());
+  const X=S.proj.sfx||{cues:[]};tr.classList.toggle('mute',X.enabled===false);
+  (X.cues||[]).forEach((c,i)=>{const el=document.createElement('div');el.className='sx'+(i===S.sfxSel?' sel':'')+(c.off?' off':'')+(c.manual?' man':'');
+    el.style.left=c.t*S.pps+'px';el.textContent='♪ '+sName(c);el.title=`${fmt(c.t)} · ${sName(c)}${c.why?' · '+c.why:''}${c.off?' (deleted)':''}\nDrag to move, click to edit`;
+    el.onpointerdown=e=>sfxTDrag(e,i,el);tr.appendChild(el)});sfxPrep()}
+function sfxTDrag(e,i,el){if(e.button!==0)return;e.preventDefault();e.stopPropagation();const c=SFX().cues[i],o={t:c.t,x:e.clientX},before=snapshot();let moved=false;
+  S.sfxSel=i;if(S.tab!=='sfx')setTab('sfx');else renderSfxPanel();document.querySelectorAll('.sx').forEach(x=>x.classList.toggle('sel',x===el));
+  el.setPointerCapture(e.pointerId);main.pause();
+  el.onpointermove=ev=>{if(!moved&&Math.abs(ev.clientX-o.x)<3)return;moved=true;c.t=r3(cl(o.t+(ev.clientX-o.x)/S.pps,0,dur()));el.style.left=c.t*S.pps+'px'};
+  el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;if(moved){sTouch(c);SFX().cues.sort((a,b)=>a.t-b.t);S.sfxSel=SFX().cues.indexOf(c);S.undo.push(before);S.redo=[];sfxChanged()}seek(Math.max(0,c.t-0.6))}}
+function sfxHear(c){seek(Math.max(0,c.t-1.2));S.playUntil=c.t+1.6;main.play()}
+function delSfx(){const X=SFX(),c=X.cues[S.sfxSel];if(!c)return;pushUndo();
+  if(c.manual&&!/re-planned|automatic/.test(c.why||'')&&c.added)X.cues.splice(S.sfxSel,1);else{c.manual=true;c.off=true}   // an automatic one stays as "off" so the next render doesn't bring it back
+  S.sfxSel=null;sfxChanged()}
+async function sLibrary(){const cats={};
+  try{for(const d of (await S.vid.dirs(SND_LIB)).filter(d=>!d.startsWith('.')&&!d.startsWith('_')&&!SND_SKIP.has(d)).sort()){try{const f=(await S.vid.list(SND_LIB+'/'+d)).filter(n=>SND_EXT.test(n)&&!n.startsWith('.')).sort();cats[d]=f.map(n=>SND_LIB+'/'+d+'/'+n)}catch{}}}catch{}
+  return cats}
+async function sRefFor(p){const role=p.split('/')[1];if(SND_ROLES[role])return SND_ROLES[role];try{return sMeas(await sBuf(p)).len>1.2?'whoosh':'pop'}catch{return 'pop'}}
+async function sfxAdd(p){if(!S.proj)return;const t=r3(Math.min(main.currentTime,dur()-0.05)),sound=await sRefFor(p);pushUndo();const X=SFX();
+  const c={t,sound,file:p,vol:0.3,why:'added in the editor',manual:true,added:true};let len=0;try{len=sMeas(await sBuf(p)).len}catch{}if(len>3)c.dur=2;
+  X.cues.push(c);X.cues.sort((a,b)=>a.t-b.t);S.sfxSel=X.cues.indexOf(c);sfxChanged();toast(`Added ${escH(sName(c))} at ${fmt(t)}.`,3000)}
+async function sfxUse(p){const c=SFX().cues[S.sfxSel];if(!c)return;pushUndo();c.file=p;c.sound=await sRefFor(p);c.off=false;sTouch(c);sfxChanged()}
+async function sfxPreview(p,btn){try{const b=await sBuf(p),sound=await sRefFor(p),r=await sResolve({file:p,sound});sStopAll();sPlay(r,0.3*((S.proj.sfx||{}).volume||1),0)}catch(e){toast('Couldn’t play '+escH(p.split('/').pop())+': '+escH(e.message),5000)}}
+async function renderSfxPanel(){const el=$('#paneSfx');if(!el||!S.proj||S.tab!=='sfx')return;const X=SFX(),L=X.cues,i=S.sfxSel,c=i!=null?L[i]:null;
+  const cats=await sLibrary(),ck=Object.keys(cats).sort((a,b)=>(a==='miscl')-(b==='miscl')||a.localeCompare(b));
+  let cat=localStorage.getItem('sfxCat')||'miscl';if(!(cat in cats))cat=ck[0]||'';
+  const seg=(id,opts,v)=>`<div class="seg" id="${id}">${opts.map(([k,l])=>`<button data-v="${k}"${v===k?' class="on"':''}>${l}</button>`).join('')}</div>`;
+  el.innerHTML=`<div class="ctl"><label>Sounds</label>${seg('sfxOn',[['on','On'],['off','Off for this video']],X.enabled===false?'off':'on')}</div>
+    <div class="ctl"><label>All sounds</label><input type="range" id="sfxVol" min="0" max="2" step="0.05" value="${X.volume??1}" style="flex:1"><span class="muted small" style="width:40px">${Math.round((X.volume??1)*100)}%</span></div>
+    <h4>In this video (${L.filter(x=>!x.off).length})</h4>
+    ${L.length?'':'<div class="muted small">No sounds yet. The automatic ones (a pop for each sticker, a whoosh for each accent word…) are planned at the next render; add your own from the library below.</div>'}
+    <div id="sfxList">${L.map((x,j)=>`<div class="sfxrow${j===i?' on':''}${x.off?' off':''}" data-j="${j}"><b>${fmt(x.t)}</b><div style="min-width:0;flex:1"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">♪ ${escH(sName(x))}</div><div class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.off?'deleted · ':''}${x.manual?'yours':'automatic'}${x.why?' · '+escH(x.why):''}</div></div><button class="icon sfxhear" data-j="${j}" title="Hear it in the video">▶</button></div>`).join('')}</div>
+    ${c?`<h4>Selected sound</h4>
+    <div class="ctl"><label>Time</label><input type="number" step="0.05" min="0" id="sfxT" value="${c.t.toFixed(2)}"><button id="sfxTP">At playhead</button></div>
+    <div class="ctl"><label>Volume</label><input type="range" id="sfxV" min="0" max="0.8" step="0.01" value="${c.vol??0.25}" style="flex:1"><span class="muted small" style="width:40px">${Math.round((c.vol??0.25)/0.3*100)}%</span></div>
+    <div class="ctl"><label>Length</label><input type="number" step="0.1" min="0.2" id="sfxD" value="${c.dur?(+c.dur).toFixed(1):''}" placeholder="full"><span class="muted small">seconds after the hit (empty = the whole sound)</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px"><button id="sfxHearB">▶ Hear it</button>${c.off?'<button id="sfxBack">Bring it back</button>':'<button class="danger" id="sfxDel">Delete</button>'}</div>
+    <div class="muted small" style="margin-top:6px">To swap it, click <b>Use</b> next to any sound below.</div>`:''}
+    <h4>Library</h4>
+    <div class="stkcats">${ck.map(k=>`<button data-c="${escH(k)}"${k===cat?' class="on"':''}>${escH(SND_NAME[k]||k)} (${cats[k].length})</button>`).join('')}</div>
+    <div id="sfxLib">${(cats[cat]||[]).map(p=>`<div class="sfxlib"><button class="icon sfxpre" data-p="${escH(p)}" title="Listen">▶</button><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(p.split('/').pop().replace(SND_EXT,''))}</span>${c?`<button class="sfxuse" data-p="${escH(p)}">Use</button>`:''}<button class="sfxadd" data-p="${escH(p)}" title="Add it at the playhead">+ Add</button></div>`).join('')||'<div class="muted small">No sounds in this folder.</div>'}</div>
+    <div class="muted small" style="margin-top:12px">Sounds play in the preview. Drag a ♪ on the timeline’s Sounds row to move it. Sounds you add or change here are kept; the automatic ones are re-planned at every render. The library is the <b>Sounds</b> folder: drop files in its folders to add more. <kbd>⌫</kbd> deletes the selected sound.</div>`;
+  const on=(s,f)=>{const n=el.querySelector(s);if(n)f(n)};
+  el.querySelectorAll('#sfxOn button').forEach(b=>b.onclick=()=>{pushUndo();X.enabled=b.dataset.v==='on';if(!X.enabled)sStopAll();sfxChanged()});
+  on('#sfxVol',n=>{n.onpointerdown=beginEdit;n.oninput=()=>{X.volume=+n.value;n.nextElementSibling.textContent=Math.round(X.volume*100)+'%';S.dirty=true;setStatus()};n.onchange=()=>{endEdit();renderSfxPanel()}});
+  el.querySelectorAll('.sfxrow').forEach(r=>r.onclick=e=>{if(e.target.closest('.sfxhear'))return;S.sfxSel=+r.dataset.j;seek(Math.max(0,L[S.sfxSel].t-0.6));renderSfxTrack();renderSfxPanel()});
+  el.querySelectorAll('.sfxhear').forEach(b=>b.onclick=()=>{S.sfxSel=+b.dataset.j;renderSfxTrack();renderSfxPanel();sfxHear(L[+b.dataset.j])});
+  if(c){on('#sfxT',n=>n.onchange=()=>{pushUndo();c.t=r3(cl(+n.value||0,0,dur()));sTouch(c);L.sort((a,b)=>a.t-b.t);S.sfxSel=L.indexOf(c);sfxChanged()});
+    on('#sfxTP',n=>n.onclick=()=>{pushUndo();c.t=r3(main.currentTime);sTouch(c);L.sort((a,b)=>a.t-b.t);S.sfxSel=L.indexOf(c);sfxChanged()});
+    on('#sfxV',n=>{n.onpointerdown=beginEdit;n.oninput=()=>{c.vol=+n.value;sTouch(c);n.nextElementSibling.textContent=Math.round(c.vol/0.3*100)+'%';S.dirty=true;setStatus()};n.onchange=()=>{endEdit();renderSfxPanel()}});
+    on('#sfxD',n=>n.onchange=()=>{pushUndo();const v=+n.value;if(v>0)c.dur=Math.round(v*10)/10;else delete c.dur;sTouch(c);sfxChanged()});
+    on('#sfxHearB',n=>n.onclick=()=>sfxHear(c));on('#sfxDel',n=>n.onclick=delSfx);on('#sfxBack',n=>n.onclick=()=>{pushUndo();c.off=false;sfxChanged()})}
+  el.querySelectorAll('.stkcats button').forEach(b=>b.onclick=()=>{localStorage.setItem('sfxCat',b.dataset.c);renderSfxPanel()});
+  el.querySelectorAll('.sfxpre').forEach(b=>b.onclick=()=>sfxPreview(b.dataset.p,b));
+  el.querySelectorAll('.sfxuse').forEach(b=>b.onclick=()=>sfxUse(b.dataset.p));
+  el.querySelectorAll('.sfxadd').forEach(b=>b.onclick=()=>sfxAdd(b.dataset.p))}
+$('#sfxTrack').onclick=e=>{if(e.target.id==='sfxTrack')seek(xToT(e.clientX))};
+
 document.addEventListener('keydown',e=>{
   if(e.target.matches('input,select,textarea')&&e.key!=='Escape')return;
   const mod=e.metaKey||e.ctrlKey;
@@ -1820,6 +1939,7 @@ document.addEventListener('keydown',e=>{
   if(S.tab==='cut'&&S.csel&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();doCut();return}
   if(S.tab==='cut'&&S.csel&&e.key.toLowerCase()==='r'&&!mod){e.preventDefault();doRestore();return}
   if(S.tab==='stk'&&S.stkSel!=null&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delStk();return}
+  if(S.tab==='sfx'&&S.sfxSel!=null&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();delSfx();return}
   if((e.key==='Delete'||e.key==='Backspace')&&S.sel){e.preventDefault();delSel();return}
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const d=(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?0.5:0.1);
     if(S.sel){const s=S.sel,{lo,hi}=neighbors(s),len=s.b-s.a;const a=Math.max(lo,Math.min(s.a+d,hi-len));if(a!==s.a){pushUndo();s.a=r2(a);s.b=r2(a+len);markDirty();seek(s.a)}}

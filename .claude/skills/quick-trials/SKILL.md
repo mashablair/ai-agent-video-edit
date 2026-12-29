@@ -31,9 +31,16 @@ The heavier `make-trials` skill (new hook, re-render from the clean video) is on
   - 1-2 per video, on a moment they match (a punchline, a "can you believe it", a sassy line).
   - More than that looks like spam.
   - Not one the reel already has burned in.
-- Captions stay as posted, and the sound stays as posted (no studio voice, no loudness change).
+- Captions stay as posted, and the sound stays as posted (no studio voice, no loudness change), plus a pop from `Sounds/sticker/` as each sticker/GIF appears (her request, 2026-12-28; `sfx.enabled`, planned on every render).
 - No thumbnail. post.py uses the frame at 1 s as a trial's cover, so the comment is already on screen.
+- **Skip reels Instagram won't let us download** (`prep` says "won't give the video file", usually licensed Instagram music): she doesn't do music reels (2026-12-28, "too much work"). Say which one was skipped and why; don't ask for the file.
+- Sounds: the automatic sticker pops, plus a special sound from `Sounds/miscl/` where a moment clearly earns it (see the glorious-visuals skill, step 9).
 - She approves every trial before posting. Amani decides what graduates, and Maria graduates in the app; never repost a trial as a main.
+
+## Placement (her rules, 2026-12-28, from her edits of the first two trials)
+- **Too much at once is the main risk.** The comment sticker comes in **after the reel's burned-in hook box is gone** (find when it disappears on the frame sheet; start ~0.3 s after). Sometimes it can instead sit right over the hook box and cover it; never both visible half on top of each other.
+- **Every sticker goes where there's free space on that stretch of video**, not at a fixed spot: look at the frames under its whole time window (face, burned-in captions, hook text, B-roll, GIFs already in the reel). On car videos that is often low over her lap (y ~0.82) or a top corner; she also made the comment smaller (w ~0.5-0.65).
+- She liked a comment coming back a second time later in the video, and GIFs of 1.5-3 s; she used up to 4 GIFs in an 84 s video. Cutting a line that only repeats the one before it is fine (she cut "I don't notice that, he starts pulling away even more" and a side story).
 
 ## Amani's folder
 - It's **hers**: never modify, move or delete anything in it, and don't write into it.
@@ -56,12 +63,11 @@ The heavier `make-trials` skill (new hook, re-render from the clean video) is on
 3. **Stickers:** `quick_trial.py sticker "<name>" <png> --a S --b S --x X --y Y --w W [--anim pop|fade|slide|none] [--look shadow|card|plain]`.
    - Times are in the original video's time (before cuts); the cut step moves them.
    - **Comment:**
-     - Usually at the top over her head: x 0.5, y about 0.12-0.16, w 0.8-0.9. It must not cover her eyes; the top of her hair is fine.
-     - From 0 s for as long as it works, or the whole video.
+     - Wherever there is free space (see Placement): never over her face; from the end of the burned-in hook box for as long as it works.
      - Look `plain` if the PNG is already a card (Amani's usually are), else the default `shadow`.
      - Keep it clear of burned-in GIFs or text already at the top; if they'd clash, move it or end it before them.
    - **A second comment** can come in later, at the moment it answers.
-   - **Reaction GIF:** beside her face (x about 0.8 or 0.2, y about 0.4-0.5, w about 0.3), about 1.5-2.5 s, never over her face or the captions.
+   - **Reaction GIF:** in free space for its whole window (often low, y ~0.82, or beside her face), w about 0.3-0.4, about 1.5-3 s, never over her face, the captions or another sticker.
    - `quick_trial.py clear "<name>"` starts the placement over.
 4. **Render:** `quick_trial.py render "<name>"`.
    - It takes seconds with no cut, about a minute with cuts.

@@ -962,7 +962,7 @@ def repost(src,name,root="Videos"):
     CS=J(f"{DEFAULT_TOOLS}/caption-style.json") if os.path.exists(f"{DEFAULT_TOOLS}/caption-style.json") else {}
     B={"version":1,"video":os.path.relpath(clean,VIDDIR),"duration":round(dur,3),"fps":M["fps"],"rendered":None,"status":"edited","savedAt":None,
        "words":[{"w":w["w"],"s":round(w["s"],3),"e":round(w["e"],3)} for w in D["words"]],"slots":[],"tiles":[],"zooms":[],"zoomAnchor":[0.515,0.5],
-       "whipAt":[],"accents":[],"captions":dict(CS,enabled=False,start=0),"sfx":{"enabled":False,"volume":1.0,"cues":[]},"stickers":[],
+       "whipAt":[],"accents":[],"captions":dict(CS,enabled=False,start=0),"sfx":{"enabled":True,"volume":1.0,"cues":[]},"stickers":[],
        "repost":True,"cutKeep":[[0,dur]]}
     W_(bp,B); print("visuals project:",bp,"(captions off, no visuals: ready for her cuts and stickers)")
 

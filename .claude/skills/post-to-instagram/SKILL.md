@@ -44,6 +44,7 @@ Her setup (2026-12-28):
 ## After running
 - It takes 1-3 minutes: it uploads the video to her private Cloudflare R2 bucket (`r2_bucket` in config.json), gives Instagram a link that expires in 1 hour, waits for processing, deletes the R2 copy, then publishes **once**. `$P r2-test` checks R2 (a tiny file, link and delete).
 - It never retries a publish. A failed publish may already have gone out; status `uncertain` means check before posting again.
+- A main post archives itself right after publishing (her request, 2026-12-28: she shouldn't have to do these by hand): the posted cover video -> `~/Desktop/GG_Videos/`, the clean video -> `GG_Videos/clean-videos/`, the transcript -> `GG_Videos/transcripts/` (all add-only), projects -> `_agent/archive/<code>/`. Her only step: send Amani the transcript.
 - Reply with the link it prints, main/trial, and the caption's first line.
 - **First live post** (done 2026-12-28: 1218-5 trial, about 40 s end to end, verified by her). For new kinds of posts (first main reel):
   - make it one trial;

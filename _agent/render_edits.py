@@ -70,7 +70,17 @@ def _norm(x):   # the editor (JS) writes 1 where Python wrote 1.0, and rounds di
     if isinstance(x,dict): return {k:_norm(v) for k,v in x.items()}
     if isinstance(x,list): return [_norm(v) for v in x]
     return x
-def vsig(B): return json.dumps(_norm({k:v for k,v in B.items() if k not in VOLATILE}),sort_keys=True,ensure_ascii=False)   # what the Glorious render depends on
+def _sounds_sig():
+    """Her Sounds/ folder (names + change times): swapping a sound there re-renders (2026-12-28)."""
+    d=os.path.join(VID,"Sounds"); out=[]
+    for r,_,fs in os.walk(d):
+        for f in sorted(fs):
+            if not f.startswith("."): q=os.path.join(r,f); out.append([os.path.relpath(q,d),int(os.path.getmtime(q))])
+    return sorted(out)
+def vsig(B):   # what the Glorious render depends on
+    X=B.get("sfx") or {}; on=X.get("enabled",True)
+    D=dict(_norm({k:v for k,v in B.items() if k not in VOLATILE}),_sfx=[on,X.get("volume",1.0)]+([_sounds_sig(),[{k:c.get(k) for k in ("t","file","sound","vol","dur","off")} for c in X.get("cues",[]) if c.get("manual")]] if on else []))
+    return json.dumps(D,sort_keys=True,ensure_ascii=False)
 def make_thumb(name,D,BP,B):
     """Her Thumbnail-tab settings -> a new thumbnail (never overwrites), stored as "thumb". Returns True if one was made."""
     te=B.get("thumbEdit")
