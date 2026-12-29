@@ -283,6 +283,12 @@ def make_spec(v, spec, out):
     canvas.convert("RGB").save(out, quality=94)
     return dict(file=out, t=spec.get("t"), **info)
 
+def listfile(outdir, name, tag):
+    """her rule (2026-12-29): the list goes in editor files/, not next to the thumbnails (she never reads it; the Thumbnail tab does)"""
+    d = os.path.join(outdir, "editor files"); os.makedirs(d, exist_ok=True)
+    return os.path.join(d, f"{name.split(' ')[0]}_thumb{tag}_list.txt")
+
+
 def outputs(name, outdir, n):
     """Never overwrite: first set NAME_thumb_1..n, then NAME_thumb_v2_1..n, ..."""
     for v in range(1, 100):
@@ -315,7 +321,7 @@ if __name__ == "__main__":
         if g.headline: spec["headline"] = g.headline
         if not (spec.get("headline") or "").strip(): sys.exit("the thumbnail has no headline")
         tag, files = outputs(name, outdir, 1); r = make_spec(video, spec, files[0])
-        with open(os.path.join(outdir, f"{name.split(' ')[0]}_thumb{tag}_list.txt"), "w") as fh:
+        with open(listfile(outdir, name, tag), "w") as fh:
             fh.write(f"Made in the Video Editor's Thumbnail tab\nVideo: {os.path.basename(video)}\nSettings: {json.dumps(spec, ensure_ascii=False)}\n"
                      f"{os.path.basename(r['file'])}: text {r['size']}px, lines {r['lines']}\n")
         print("THUMB", r["file"]); sys.exit(0)
@@ -325,7 +331,7 @@ if __name__ == "__main__":
     res = [make(video, t, g.headline, f, g.sticker, g.bang) for t, f in zip(times, files)]
     wd = os.path.expanduser(f"~/vp/{name}"); os.makedirs(wd, exist_ok=True)
     cv2.imwrite(os.path.join(wd, f"thumb{tag}_compare.jpg"), np.hstack([cv2.resize(cv2.imread(r["file"]), (360, 640)) for r in res]))
-    with open(os.path.join(outdir, f"{name.split(' ')[0]}_thumb{tag}_list.txt"), "w") as fh:
+    with open(listfile(outdir, name, tag), "w") as fh:
         fh.write(f"Headline: {g.headline}\nVideo: {os.path.basename(video)}\n" + (f"Stickers: {g.sticker or ''}{' ❗' if g.bang else ''}\n" if g.sticker or g.bang else ""))
         for r in res:
             m, s_ = divmod(r["t"], 60)

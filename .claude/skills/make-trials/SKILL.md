@@ -31,7 +31,7 @@ The lesson from BuzzFi (an app that auto-posts "slight variations" of her old re
    - With no clean video, it falls back to the **posted version**: captions burned in, so captions stay off, and the new hook box covers the top where the old hook was. Check that frame closely: an old hook peeking out under the new box looks bad. If it does, raise `size` or `box` in the hook, or tell her.
 2. **Pick the new opening** (one per trial; different from every hook in `trials.json` and from the hook the video was posted with):
    - **The hook text:**
-     - first choice: an unused option from the video's `<code>_glorious_list.txt` or the archived project's `hookText.options`;
+     - first choice: an unused option from the video's `editor files/<code>_glorious_list.txt` (older videos: next to the videos) or the archived project's `hookText.options`;
      - otherwise, write a new one following `.claude/skills/glorious-visuals/hooks.md` (read it). Audience: women 35+.
    - **Tighter opening (`--trim S`)** when the first seconds are slow: a doubled opener ("Feminine energy. Feminine energy is…"), a greeting, a setup sentence. Put S at the quietest point before the kept word. Measure it like `polish.py prof` (20 ms dB around the spot; 1218-5 used 0.68 s, at -49 dB).
    - Don't move a later line to the front yet ("punchline first" isn't supported: the cut pipeline keeps pieces in order).

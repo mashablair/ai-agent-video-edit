@@ -188,14 +188,16 @@ const idb={db:null,async open(){if(this.db)return this.db;this.db=await new Prom
   async get(k){try{const db=await this.open();return await new Promise(r=>{const q=db.transaction('h').objectStore('h').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch{return null}},
   async set(k,v){try{const db=await this.open();db.transaction('h','readwrite').objectStore('h').put(v,k)}catch{}}};
 const canPick=!!window.showDirectoryPicker; if(!canPick)$('#fbNote').style.display='block';
-/* each video's editor files live in Videos/<name>/editor files/ */
-async function findProjects(fs,suffix){const out=[];for(const d of (await fs.dirs('Videos')).sort()){let fl=[];try{fl=await fs.list('Videos/'+d+'/editor files')}catch{}for(const n of fl)if(n.endsWith(suffix))out.push('Videos/'+d+'/editor files/'+n)}return out}
+/* each video's editor files live in Videos/<name>/editor files/; trial reels (her request, 2026-12-29) in Trials/<name>/editor files/,
+   listed after the main videos as "🧪 Trial · …" like in the Video Editor */
+async function findProjects(fs,suffix){await fs.dirs('Videos');const out=[];for(const root of ['Videos','Trials']){let ds=[];try{ds=(await fs.dirs(root)).sort()}catch{}
+  for(const d of ds){let fl=[];try{fl=await fs.list(root+'/'+d+'/editor files')}catch{}for(const n of fl)if(n.endsWith(suffix))out.push(root+'/'+d+'/editor files/'+n)}}return out}
 const pname=(f,suffix)=>f.split('/').at(-3)||f.split('/').pop().replace(suffix,'');   // the video's folder name ("1108-4 stop chasing"); project files are named by code only
 async function useFS(fs){
   let files=[];try{files=await findProjects(fs,'_cut_project.json')}catch{toast('That folder has no “Videos” folder inside. Choose “AI agent video edit”.',5000);return false}
   if(!files.length){toast('No cut projects yet in Videos/. Ask Claude to clean a video first.',6000);return false}
   S.vid=fs;S.files=files;
-  $('#projSel').innerHTML=files.map(f=>`<option value="${esc(f)}">${esc(pname(f,'_cut_project.json'))}</option>`).join('');
+  $('#projSel').innerHTML=files.map(f=>`<option value="${esc(f)}">${f.startsWith('Trials/')?'🧪 Trial · ':''}${esc(pname(f,'_cut_project.json'))}</option>`).join('');
   let want=decodeURIComponent(location.hash.slice(1)||'');let last='';try{last=localStorage.getItem('cut-last')||''}catch{}
   const f=files.find(x=>want&&pname(x,'_cut_project.json').startsWith(want))||files.find(x=>x===last)||files.at(-1);
   $('#projSel').value=f;await load(f);return true}
@@ -560,7 +562,7 @@ async function save(){if(!S.p)return;S.p.keep=S.keep.map(k=>[+k[0].toFixed(4),+k
   const ok=await S.vid.write(S.file,JSON.stringify(S.p)).catch(e=>{toast('Couldn’t save: '+esc(e.message),6000);return null});
   if(ok===null)return;setDirty(false);
   const msg=`render my cuts for ${S.p.name}`;
-  toast(ok?`Saved. Now tell Claude: <b>“${esc(msg)}”</b> <button class="sm" id="cpy">Copy</button>`:`This browser can’t write to the folder, so the project file was downloaded. Put it in Videos/${esc(S.p.name)}/editor files/.`,9000);
+  toast(ok?`Saved. Now tell Claude: <b>“${esc(msg)}”</b> <button class="sm" id="cpy">Copy</button>`:`This browser can’t write to the folder, so the project file was downloaded. Put it in ${esc(S.file?S.file.split('/').slice(0,2).join('/'):'Videos/'+S.p.name)}/editor files/.`,9000);
   const b=$('#cpy');b&&(b.onclick=()=>{navigator.clipboard.writeText(msg);b.textContent='Copied'})}
 $('#bSave').onclick=save;
 

@@ -101,3 +101,7 @@ glorious.py added 2026-10-20: Glorious visuals renderer (captions engine 'glorio
 
 2026-12-28  Editors/Video Editor.html: the preview applies the cut project's crop (BIGVU badge was visible in the editor although renders were cropped; 1218-1). Backup: _agent/tmp/before_preview_crop_2026-12-28/
 2026-12-28  ~/ai-agent-posting/post.py: a main post also copies the posted file (the cover video) to ~/Desktop/GG_Videos/ (add-only), which she used to do by hand. Backup: ~/ai-agent-posting/backups/post_before_cover_archive_2026-12-28.py. post-to-instagram skill updated.
+
+2026-12-29  List files moved into editor files/ (her request: she never reads them). thumbnail.py writes <code>_thumb[_vN]_list.txt there (listfile()); Video Editor's Thumbnail tab reads editor files/ first, then the old spot; post.py archive copies _glorious_list.txt from either; skills + CLAUDE.md say editor files/. Existing lists in Videos/*/ moved. Backups: _agent/tmp/before_lists_to_editor_files_2026-12-29/.
+
+2026-12-29  Cut Editor lists trial reels too (her request): findProjects scans Videos/ then Trials/, trials shown as "🧪 Trial · <name>" like the Video Editor; the no-write-access toast names the right folder. Backup: _agent/tmp/before_cut_editor_trials_2026-12-29/.

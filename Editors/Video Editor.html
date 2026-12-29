@@ -1505,7 +1505,8 @@ const thSpec=()=>S.proj.thumbEdit||S.thDraft||(S.thDraft=thDefault());
 async function thLoadDraft(){ // start from what made the current thumbnail, when we know it
   const d=thDefault();S.thDraft=d;const th=S.proj&&S.proj.thumb;if(!th)return;
   const m=th.match(/^(.*_thumb(?:_v\d+)?)_(\d+)\.jpg$/);if(!m)return;
-  let txt='';try{txt=await (await S.vid.file(m[1]+'_list.txt')).text()}catch{return}
+  let txt='';const lp=m[1].replace(/\/([^/]*)$/,'/editor files/$1')+'_list.txt'; // since 2026-12-29 in editor files/, older ones next to the thumbnail
+  for(const f of [lp,m[1]+'_list.txt']){try{txt=await (await S.vid.file(f)).text();break}catch{}}if(!txt)return
   const set=txt.match(/^Settings: (\{.*\})$/m);if(set){try{Object.assign(d,JSON.parse(set[1]))}catch{}return}
   const h=txt.match(/^Headline: (.*)$/m);if(h)d.headline=h[1].trim();
   const st=txt.match(/^Stickers: (.*)$/m);if(st){d.bang=st[1].includes('❗');d.sticker=([...st[1].replace('❗','').trim()].join('')||'').trim()}
