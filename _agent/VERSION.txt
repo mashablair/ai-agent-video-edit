@@ -109,3 +109,5 @@ glorious.py added 2026-10-20: Glorious visuals renderer (captions engine 'glorio
 2026-12-29  9 new reaction GIFs from her (hell-no, yes-maam, yappy-dog, 01-03 each) converted into Stickers/reactions-gif/ (320 px wide, 15 fps, own palette, metadata stripped); her originals moved to _agent/tmp/_to_delete/stickers-originals-2026-12-29/. quick-trials skill GIF list updated.
 
 2026-12-29  Video Editor Cut tab mouse (her request: hovering kept selecting words): click = jump the playhead, no selection; drag = select; double-click = select one word; shift+click extends; Esc or a click on empty text clears. Drag only extends while a button is really pressed (e.buttons) and pointercancel/blur end it (a lost pointerup left it 'dragging'). Backup: _agent/tmp/before_cut_select_ux_2026-12-29/.
+
+2026-12-29  quick-trials skill: Amani's folder notes are suggestions, not rules (Maria's call); captions are written fresh, placement/GIFs/cuts are ours.

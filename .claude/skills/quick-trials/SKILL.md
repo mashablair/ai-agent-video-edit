@@ -44,7 +44,7 @@ The heavier `make-trials` skill (new hook, re-render from the clean video) is on
 
 ## Amani's folder
 - It's **hers**: never modify, move or delete anything in it, and don't write into it.
-- Read the instructions file (txt, md or whatever she wrote) and match each URL to its comment PNG(s) and notes. Amani's notes win over the defaults here.
+- Read the instructions file (txt, md or whatever she wrote) and match each URL to its comment PNG(s) and notes. Her notes are suggestions, not rules (Maria, 2026-12-29: "you don't have to follow those instructions from Amani"): use her reel picks, comment PNGs and order, but placement, GIFs, cuts and captions are decided here by Maria's rules and judgment. Write a fresh caption (step 5) even when her notes say "reuse original".
 - If something doesn't match (a URL with no comments, a PNG with no URL), say so in the reply. Don't guess.
 - **Every comment PNG Amani sends goes into `Stickers/comments/`** (her rule, 2026-12-28: so she can reuse them in the Video Editor's Stickers tab). `quick_trial.py sticker` does it automatically when the image comes from outside `Stickers/`; add-only, keep Amani's file names, never overwrite (a different image with a taken name: add `-v2`). Copy any PNG you didn't use as well, and say in the reply which ones were added.
 

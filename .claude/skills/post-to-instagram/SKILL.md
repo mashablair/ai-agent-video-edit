@@ -29,12 +29,12 @@ Her setup (2026-12-28):
 
 **The file:** post.py picks the newest `_glorious[_vN]_cover.mp4` in `Videos/<name>/`, else the newest `_glorious`. With `thumb_offset=0`, the cover frame becomes the reel's thumbnail. A video with neither (clean only) can't be posted: say so.
 
-**Trial to main:** don't repost. Amani's answer is "Graduate. Always": a re-upload is a duplicate and gets shown less. There is no API for graduating. She does it in the app (reel → ⋯ → Share to everyone) after her 48-hour, crowd-quality check. post.py refuses a main post of a video already posted as a trial unless `--force`; only use that when she insists after hearing why.
+**Trial to main:** don't repost (Amani's advice; Maria 2026-12-29: her advice is a suggestion, use judgment, and this one holds up). Her answer is "Graduate. Always": a re-upload is a duplicate and gets shown less. There is no API for graduating. She does it in the app (reel → ⋯ → Share to everyone) after her 48-hour, crowd-quality check. post.py refuses a main post of a video already posted as a trial unless `--force`; only use that when she insists after hearing why.
 
 ## Captions
 - post.py reads `Videos/<name>/<code>_caption.txt`.
 - If she gives a caption, save it there exactly as written and post.
-- If not, write one from `<name>_transcript.txt` and the hook in `editor files/<code>_glorious_list.txt`. Show it to her and post only after she OKs it (Amani's guardrail: only approved captions go out). Write it in her GG voice (she speaks to women 35+, not 40+; hashtags like #womenover35):
+- If not, write one from `<name>_transcript.txt` and the hook in `editor files/<code>_glorious_list.txt`. Show it to her and post only after she OKs it (only approved captions go out). Write it in her GG voice (she speaks to women 35+, not 40+; hashtags like #womenover35):
   - first line = the hook (it shows before "more"), not word for word the on-screen hook text;
   - 2-5 short lines with the point of the video;
   - CTA with her ManyChat keyword exactly as she uses it (EXIT / CHOOSE / LET GO, or the video's end-text keyword), punctuation outside the quotes: `Comment "CHOOSE" 👇`;
