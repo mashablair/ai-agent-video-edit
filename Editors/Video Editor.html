@@ -247,6 +247,8 @@ footer{border-top:1px solid var(--line);background:var(--bg)}
 .slot .h:hover,.slot.sel .h{background:rgba(255,255,255,.35)}
 .slot .h-l{left:0}.slot .h-r{right:0}
 #playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--play);pointer-events:none;z-index:5}
+#hoverline{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(255,255,255,.45);pointer-events:none;z-index:4;display:none}
+#hoverline span{position:absolute;top:1px;left:4px;font-size:10px;line-height:14px;padding:0 4px;border-radius:3px;background:rgba(0,0,0,.7);color:#fff;white-space:nowrap}
 #playhead:before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--play)}
 #connect{position:fixed;inset:0;background:rgba(10,11,12,.96);display:grid;place-items:center;z-index:50}
 #connect .box{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px}
@@ -339,6 +341,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
         <div id="stkTrack" title="Stickers: drag one to move it, drag its edges to change how long it shows"><span>Stickers</span></div>
         <div id="sfxTrack" title="Sounds: drag a ♪ to move it, click it to change it"><span>Sounds</span></div>
         <div id="playhead"></div>
+        <div id="hoverline"><span></span></div>
       </div>
     </div>
   </footer>
@@ -841,6 +844,13 @@ function dragSlot(e,s,el){
 function xToT(clientX){const r=$('#canvas').getBoundingClientRect();return Math.max(0,Math.min(dur(),(clientX-r.left)/S.pps))}
 $('#ruler').onpointerdown=e=>{const el=e.currentTarget;el.setPointerCapture(e.pointerId);main.pause();seek(xToT(e.clientX));
   el.onpointermove=ev=>seek(xToT(ev.clientX));el.onpointerup=()=>{el.onpointermove=el.onpointerup=null}};
+/* Hover line (her idea, 2026-12-29): a faint dashed line + time shows where a click would put the playhead; hovering
+   itself never moves anything. Hidden while a button is down (dragging) and when the mouse leaves the timeline. */
+{const hl=$('#hoverline'),cv=$('#canvas');
+  cv.addEventListener('pointermove',e=>{if(e.buttons||!S.proj){hl.style.display='none';return}const t=xToT(e.clientX);
+    hl.style.left=t*S.pps+'px';hl.firstChild.textContent=fmt(t);hl.style.display='block'});
+  cv.addEventListener('pointerleave',()=>{hl.style.display='none'});
+  cv.addEventListener('pointerdown',()=>{hl.style.display='none'})}
 $('#wordsTrack').onclick=e=>{const w=e.target.closest('.w');if(w)seek(S.proj.words[+w.dataset.i].s);else seek(xToT(e.clientX))};
 $('#brollTrack').onclick=e=>{if(e.target.id==='brollTrack'){seek(xToT(e.clientX));if(S.sel)select(null)}};
 $('#brollTrack').ondblclick=e=>{if(e.target.id!=='brollTrack')return;seek(xToT(e.clientX));S.sel=null;S.libMode='add';renderAll();$('#search').focus();toast('Pick a clip from the library to drop it here')};
