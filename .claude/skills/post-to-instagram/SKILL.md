@@ -1,6 +1,6 @@
 ---
 name: post-to-instagram
-description: Post Maria's finished videos to her GG Instagram as a main reel or a trial reel, on her command, and write the post caption when she gives none. Use for "post <video> to main", "post <video> as trial", "what did we post".
+description: Post Maria's finished videos to her GG Instagram as a main reel or a trial reel, now or scheduled for a time, on her command, and write the post caption when she gives none. Use for "post <video> to main", "post <video> as trial", "schedule <video> as trial at 14:00", "what's scheduled", "cancel/move <video>", "what did we post".
 ---
 
 # Post to Instagram (built 2026-12-28)
@@ -12,7 +12,7 @@ The poster lives outside this project: `~/ai-agent-posting/` (`post.py`, `README
 
 Her setup (2026-12-28):
 - **GG account only** (@masha_blair_goddess).
-- **On command only.** She says what to post and when; there is no scheduler. She'll ask if she wants automation later.
+- **On command only.** She says what to post and when: now (`post`) or at a time she names (`schedule`, built 2026-12-29). For now (testing) she gives the time of every post. **Later** (her plan): trials at 11:00, 14:00, 17:00 and the main at 9:00 Eastern; don't fill those slots on your own until she says the testing is over.
 - Route, from Amani's answers (Meta expert, 2026-12-28; file in her Downloads): Instagram API with Instagram Login, app in Development mode, video by public `video_url`.
   - Trials get `trial_params MANUAL` and no `share_to_feed`.
   - Resumable upload is not used, because Meta may ignore the trial setting there and show a trial to everyone.
@@ -22,6 +22,9 @@ Her setup (2026-12-28):
 |---|---|
 | "post 1218-1 to main" | `$P post 1218-1 --main` |
 | "post 1218-2 as trial" | `$P post 1218-2 --trial` |
+| "schedule 1218-2 as trial at 14:00" | `$P schedule 1218-2 --trial --at 14:00` (Eastern; also `2pm`, `tomorrow 9:00`, `12-30 14:00`) |
+| "what's scheduled?" / "did my posts go out?" | `$P queue` |
+| "cancel 1218-2" / "move 1218-2 to 15:00" | `$P cancel 1218-2` / `$P move 1218-2 --at 15:00` |
 | "what did we post?" | `$P history` |
 | "is Instagram connected?" | `$P whoami` (and `$P r2-test` for the upload storage) |
 
@@ -40,6 +43,16 @@ Her setup (2026-12-28):
   - CTA with her ManyChat keyword exactly as she uses it (EXIT / CHOOSE / LET GO, or the video's end-text keyword), punctuation outside the quotes: `Comment "CHOOSE" 👇`;
   - 3-5 hashtags at the end (max 30, 2200 characters; post.py checks);
   - soften curse words (f*ck).
+
+## Scheduled posts (built 2026-12-29)
+- The Cloudflare Worker **gg-scheduler** (`~/ai-agent-posting/scheduler/`, SETUP.md section 5) posts them, Mac on or off. `schedule` runs the same checks as `post` (caption approved first, duplicate check), uploads the video to R2 `scheduled/<id>.mp4` and writes `jobs/<id>.json`.
+- 10 minutes before the time, the Worker has Instagram fetch the video from it; it publishes **once** at the first minute tick at or after the time (within about a minute).
+- Up to 7 days ahead. Not started within an hour of its time (Worker down): it fails, nothing posts late. Cancel or move works until it starts publishing.
+- A failed or uncertain post emails her Gmail from scheduler@mariablair.com. If she asks what happened: `$P queue` shows the error; post it now or reschedule.
+- `queue`, `history`, `post` and `schedule` sync the Worker's results into `history.json` and archive posted mains (same archive as below; it only runs once the Mac syncs, so run `$P queue` when she says a scheduled main went out).
+- `--test` runs the whole thing but never publishes (Instagram processes the video; she gets a "test OK" email). Use it after changing the Worker.
+- **Key stopped working** (she gets an email with steps; the Worker checks daily too): she makes a new token in the Meta dashboard and says "I have a new Instagram key on my clipboard". Run `pbpaste | /usr/bin/python3 post.py login --ig-id 17841401245698717`: it saves it in the Keychain AND pushes it to the Worker, then `$P whoami` to confirm. Never ask her to paste the key into chat. Then reschedule what failed (`$P queue` shows it).
+- After changing `scheduler/src/index.js`: `cd ~/ai-agent-posting/scheduler && npx --yes wrangler@4 deploy`, then one `--test` job a few minutes out.
 
 ## After running
 - It takes 1-3 minutes: it uploads the video to her private Cloudflare R2 bucket (`r2_bucket` in config.json), gives Instagram a link that expires in 1 hour, waits for processing, deletes the R2 copy, then publishes **once**. `$P r2-test` checks R2 (a tiny file, link and delete).

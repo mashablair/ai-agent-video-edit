@@ -27,7 +27,7 @@ The heavier `make-trials` skill (new hook, re-render from the clean video) is on
 - **Comment stickers** come from Amani's PNGs, and more are in `Stickers/comments/`.
   - Keep each one up as long as it works: often 8-15 s, sometimes the **whole video**, depending on the other visuals.
   - Not just 3 s.
-- **Reaction GIFs:** **I pick them**, from `Stickers/reactions-gif/` (applause, bye, cat-funny, chef-kiss, coffee-sip, eye-roll, facepalm, king, laughing, mic-drop, mind-blown, nope, popcorn, queen, sassy, shocked, shrug, side-eye, slow-clap, wink-kiss, and since 2026-12-29 hell-no, yes-maam, yappy-dog).
+- **Reaction GIFs:** **I pick them**, from `Stickers/reactions-gif/` (applause, bye, cat-funny, chef-kiss, coffee-sip, eye-roll, facepalm, king, laughing, mic-drop, mind-blown, nope, popcorn, queen, sassy, shocked, shrug, side-eye, slow-clap, wink-kiss, and since 2026-12-29 hell-no, yes-maam, yappy-dog, hell-yes, drake (yes/no), blinking-guy, confused (math lady), disaster-girl, distracted-boyfriend, kombucha-girl, awkward-look (monkey puppet), success-kid).
   - 1-2 per video, on a moment they match (a punchline, a "can you believe it", a sassy line).
   - More than that looks like spam.
   - Not one the reel already has burned in.
