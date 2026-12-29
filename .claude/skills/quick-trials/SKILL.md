@@ -32,7 +32,7 @@ The heavier `make-trials` skill (new hook, re-render from the clean video) is on
   - More than that looks like spam.
   - Not one the reel already has burned in.
 - Captions stay as posted, and the sound stays as posted (no studio voice, no loudness change), plus a pop from `Sounds/sticker/` as each sticker/GIF appears (her request, 2026-12-28; `sfx.enabled`, planned on every render).
-- No thumbnail. post.py uses the frame at 1 s as a trial's cover, so the comment is already on screen.
+- **Keep the original thumbnail** (her rule, 2026-12-29): newer posted reels start on 1-6 thumbnail frames (older ones have none). The trial keeps them, nothing is drawn over them (stickers start after `trial.cover_end`; render_edits.py enforces it and never lets a cut drop them), and post.py makes them the Instagram cover. A trial without them gets the frame at 1 s as its cover.
 - **Skip reels Instagram won't let us download** (`prep` says "won't give the video file", usually licensed Instagram music): she doesn't do music reels (2026-12-28, "too much work"). Say which one was skipped and why; don't ask for the file.
 - Sounds: the automatic sticker pops, plus a special sound from `Sounds/miscl/` where a moment clearly earns it (see the glorious-visuals skill, step 9).
 - She approves every trial before posting. Amani decides what graduates, and Maria graduates in the app; never repost a trial as a main.
@@ -53,7 +53,7 @@ The heavier `make-trials` skill (new hook, re-render from the clean video) is on
 1. **Prep each URL:** `quick_trial.py prep "<url>"`.
    - It downloads the reel through the Instagram API and names it `Trials/<code> trialN <topic>/` (matched by post history or transcript; `rp-MMDD` if unknown).
    - It makes it editable: posted sound, captions off.
-   - It skips the 3-frame thumbnail cover our posted reels start with.
+   - It keeps the thumbnail frames our posted reels start with (`trial.cover_end` in the visuals project).
    - It prints the words with times and a frame sheet (`~/vp/<name>_frames.jpg`).
    - View the sheet. Note where her face is, where the burned-in captions sit (usually chest height), any burned-in hook text, and any GIFs or stickers already in it.
 2. **Decide the cuts** by reading the words like a viewer (her rules above).

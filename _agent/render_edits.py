@@ -116,6 +116,12 @@ def main(name,dry=False):
     root,name=m[0]; c=name.split(" ")[0]
     D=f"{VID}/{root}/{name}"; ED=f"{D}/editor files"; CP=f"{ED}/{c}_cut_project.json"; BP=f"{ED}/{c}_broll_project.json"
     C=J(CP); B=J(BP)
+    cv=(B.get("trial") or {}).get("cover_end")
+    if cv and C["keep"] and C["keep"][0][0]>0:   # trial reels keep the posted reel's thumbnail frames (her rule, 2026-12-29)
+        k=C["keep"]
+        if k[0][0]<=cv+0.02: k[0][0]=0
+        else: k.insert(0,[0,cv])
+        json.dump(C,open(CP,"w"),indent=1); print(f"  kept the thumbnail frames (0-{cv:.3f} s) at the start")
     cut_changed=not same(C["keep"],C.get("renderedKeep"))
     lv,rlv=(C.get("noise") or {}).get("level","standard"),C.get("renderedNoise","standard"); noise_changed=lv!=rlv
     print(f"{name}: cuts {'CHANGED' if cut_changed else 'unchanged'} ({sum(b-a for a,b in C['keep']):.2f}s vs rendered {sum(b-a for a,b in C.get('renderedKeep') or []):.2f}s); "
@@ -144,6 +150,11 @@ def main(name,dry=False):
         json.dump(B,open(BP,"w"),indent=1)
         print(" ",run(POL,"capsync",BP,new,f"{wd}/oldkeep.json",quiet=True).strip().splitlines()[-1])   # listen: caption words at the new joins
         if old!=new: retire(old)
+    if cv:   # nothing drawn over the thumbnail frames: stickers/GIFs start after them
+        B=J(BP); moved=0
+        for st in B.get("stickers") or []:
+            if st["a"]<cv: st["a"]=round(cv,3); st["b"]=max(st["b"],st["a"]+0.5); moved+=1
+        if moved: json.dump(B,open(BP,"w"),indent=1); print(f"  {moved} sticker(s) now start after the thumbnail frames ({cv:.3f} s)")
     if not cut_changed and B.get("renderedSig")==vsig(B) and B.get("rendered") and os.path.isfile(os.path.join(VID,B["rendered"])):
         print("== thumbnail only (cuts and visuals unchanged: the Glorious video is kept) ==")
         if not make_thumb(name,D,BP,B): print("  nothing changed"); B=J(BP); B["status"]="rendered"; json.dump(B,open(BP,"w"),indent=1); return

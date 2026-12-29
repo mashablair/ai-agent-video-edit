@@ -28,6 +28,14 @@ def trial_dir(name):
     return d[0]
 
 
+def cover_end(path):
+    """End (s) of the thumbnail frames a posted reel starts with: a scene jump in the first 0.4 s, else None."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-t", "0.4", "-i", path, "-vf", "select='gte(scene,0)',metadata=print:file=-",
+                        "-an", "-f", "null", "-"], capture_output=True, text=True).stdout
+    jumps = [float(t) for t, sc in re.findall(r"pts_time:([0-9.]+)\s+lavfi.scene_score=([0-9.]+)", r) if float(sc) > 0.15]
+    return round(max(jumps), 4) if jumps else None
+
+
 def projects(T):
     code = os.path.basename(T).split(" ")[0]
     return f"{T}/editor files/{code}_cut_project.json", f"{T}/editor files/{code}_broll_project.json"
@@ -59,13 +67,12 @@ def prep(g):
         except OSError: shutil.copy2(f"{T}/{name}_clean.mp4", keep_src)
     C["src"] = os.path.relpath(keep_src, VID)
     B["trial"] = {"n": n, "of": code, "kind": "quick", "source": g.source}
-    # reels we posted start on a 3-frame thumbnail cover (cover.py): start the trial after it
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-t", "0.4", "-i", keep_src, "-vf", "select='gte(scene,0)',metadata=print:file=-",
-                        "-an", "-f", "null", "-"], capture_output=True, text=True).stdout
-    jumps = [float(t) for t, sc in re.findall(r"pts_time:([0-9.]+)\s+lavfi.scene_score=([0-9.]+)", r) if float(sc) > 0.15]
-    if jumps:
-        C["keep"] = [[round(max(jumps), 4), round(B["duration"], 4)]]; C["status"] = "edited"
-        print(f"  skipped the old cover frames: starts at {max(jumps):.3f} s")
+    # reels we posted start on a short thumbnail cover (cover.py; 1-6 frames after Instagram's re-encode; older reels have none).
+    # Her rule (2026-12-29): keep it, so the trial starts on the original thumbnail and post.py makes it the cover.
+    c = cover_end(keep_src)
+    if c:
+        B["trial"]["cover_end"] = c
+        print(f"  starts on the original thumbnail (0-{c:.3f} s): kept as the cover; stickers start after it")
     json.dump(C, open(CP, "w"), indent=1); json.dump(B, open(BP, "w"), indent=1)
     log.append({"n": n, "name": name, "kind": "quick", "source": g.source, "made": dt.date.today().isoformat()})
     os.makedirs(os.path.dirname(logp), exist_ok=True); json.dump(log, open(logp, "w"), indent=1)
@@ -100,7 +107,8 @@ def sticker(g):
     if not os.path.exists(dst):
         shutil.copy2(img, dst)
     D = B["duration"]
-    st = {"src": os.path.relpath(dst, VID), "a": round(max(0, g.a), 3), "b": round(min(D, g.b), 3), "x": g.x, "y": g.y, "w": g.w,
+    cv = (B.get("trial") or {}).get("cover_end") or 0
+    st = {"src": os.path.relpath(dst, VID), "a": round(max(cv, g.a), 3), "b": round(min(D, g.b), 3), "x": g.x, "y": g.y, "w": g.w,
           "ar": ar, "anim": g.anim, "look": g.look, "caps": "stay"}
     B.setdefault("stickers", []).append(st); B["status"] = "edited"
     json.dump(B, open(BP, "w"), indent=1)
@@ -118,7 +126,12 @@ def cut(g):
     for r in g.ranges:
         a, b = (float(x) for x in r.split("-"))
         keep.append([round(a, 4), round(b, 4)])
-    C["keep"] = sorted(keep); C["status"] = "edited"
+    keep.sort()
+    cv = (J(BP).get("trial") or {}).get("cover_end")
+    if cv and keep[0][0] > 0:   # the thumbnail frames always stay
+        if keep[0][0] <= cv + 0.02: keep[0][0] = 0
+        else: keep.insert(0, [0, cv])
+    C["keep"] = keep; C["status"] = "edited"
     json.dump(C, open(CP, "w"), indent=1)
     print(f"keep {len(keep)} pieces, {sum(b - a for a, b in keep):.2f} s of {J(BP)['duration']:.2f} s")
 
