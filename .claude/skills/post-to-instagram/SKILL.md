@@ -37,7 +37,7 @@ Her setup (2026-12-28):
 ## Captions
 - post.py reads `Videos/<name>/<code>_caption.txt`.
 - If she gives a caption, save it there exactly as written and post.
-- If not, write one from `<name>_transcript.txt` and the hook in `editor files/<code>_glorious_list.txt`. Show it to her and post only after she OKs it (only approved captions go out). Write it in her GG voice (she speaks to women 35+, not 40+; hashtags like #womenover35):
+- If not, write one from `<name>_transcript.txt` and the hook in `editor files/<code>_glorious_list.txt`. Show it to her and post only after she OKs it (only approved captions go out). Write it in her GG voice (she speaks to women 35+, not 40+; but for hashtags use #womenover40, not #womenover35: she finds 35 not popular, 2026-12-29):
   - first line = the hook (it shows before "more"), not word for word the on-screen hook text;
   - 2-5 short lines with the point of the video;
   - CTA with her ManyChat keyword exactly as she uses it (EXIT / CHOOSE / LET GO, or the video's end-text keyword), punctuation outside the quotes: `Comment "CHOOSE" 👇`;

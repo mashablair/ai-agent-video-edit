@@ -29,8 +29,9 @@ header .grow{flex:1;min-width:0}
 #status{flex:1;min-width:0;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #status.dirty{color:var(--warn)}
 main{display:grid;grid-template-columns:minmax(0,1fr) var(--side,380px);min-height:0}
-#stageWrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;min-height:0}
-#stage{position:relative;height:100%;max-height:calc(100vh - 56px - 280px - 70px);aspect-ratio:9/16;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+#stageWrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;min-height:0;min-width:0;overflow:hidden}
+#time{white-space:nowrap}
+#stage{position:relative;width:min(100%,calc((100vh - 56px - 280px - 70px)*9/16));height:auto;max-height:calc(100vh - 56px - 280px - 70px);flex:none;aspect-ratio:9/16;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
 #stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #ov{display:none}
 #mainWrap{position:absolute;inset:0;isolation:isolate}
@@ -1553,9 +1554,9 @@ async function thLoadDraft(){ // start from what made the current thumbnail, whe
 function thSet(k,v,done=true){beginEdit();if(!S.proj.thumbEdit)S.proj.thumbEdit=Object.assign({},thSpec());S.proj.thumbEdit[k]=v;
   S.dirty=true;setStatus();drawThumb();if(done)endEdit()}
 function thFollow(){ // in the Thumbnail tab the frame is wherever the playhead is
-  if(S.tab!=='thumb'||!S.proj||!main.paused)return;const sp=thSpec();
+  if(S.tab!=='thumb'||!S.proj||S.proj.repost||!main.paused)return;const sp=thSpec();  // reposts/trials have no thumbnail (2026-12-29: browsing here marked trial4 'unsaved')
   if(sp.src==='frame'&&Math.abs(main.currentTime-sp.t)>0.02){thSet('t',+main.currentTime.toFixed(3));renderThumbPanel()}else drawThumb()}
-function thShow(on){$('#thCanvas').style.display=on?'block':'none';if(!on||!S.proj)return;
+function thShow(on){$('#thCanvas').style.display=on&&!(S.proj&&S.proj.repost)?'block':'none';if(!on||!S.proj)return;if(S.proj.repost){renderThumbPanel();return}
   const sp=thSpec();if(sp.src==='frame'&&Math.abs(main.currentTime-sp.t)>0.05){main.pause();seek(sp.t);const sc=$('#scroller');sc.scrollLeft=Math.max(0,sp.t*S.pps-120)}
   renderThumbPanel();document.fonts.ready.then(drawThumb)}
 function thCrop(sw,sh,zoom,cx,cy){ // same rule as crop_box() in _agent/thumbnail.py
@@ -1653,6 +1654,7 @@ function drawThumb(){const cv=$('#thCanvas');if(S.tab!=='thumb'||!S.proj||cv.sty
     cv.onpointerup=()=>{cv.onpointermove=null;cv.onpointerup=null;d=null;endEdit();renderThumbPanel()}};
   window.addEventListener('resize',()=>drawThumb())})();
 async function renderThumbPanel(){const el=$('#paneThumb');if(!S.proj||S.tab!=='thumb')return;
+  if(S.proj.repost){el.innerHTML=`<h4>Thumbnail</h4><p class="muted">This is a repost or trial reel: it keeps the cover from Instagram. When the posted reel starts on its thumbnail frames, those stay at the start and become the cover; otherwise Instagram uses the frame at 1 s. Nothing to set here.</p>`;return}
   const sp=thSpec(),te=S.proj.thumbEdit,name=pname(S.projFile,'_broll_project.json'),esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const pending=te&&JSON.stringify(te)!==JSON.stringify(S.proj.thumbRendered||null);
   let imgs=[];if(sp.src==='image'){try{imgs=(await S.vid.list(thDir())).filter(n=>/\.(png|jpe?g|webp)$/i.test(n)&&!/_thumb(_v\d+)?_\d+\.jpg$/i.test(n)).sort()}catch{}}

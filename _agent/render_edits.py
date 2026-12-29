@@ -156,6 +156,9 @@ def main(name,dry=False):
             if st["a"]<cv: st["a"]=round(cv,3); st["b"]=max(st["b"],st["a"]+0.5); moved+=1
         if moved: json.dump(B,open(BP,"w"),indent=1); print(f"  {moved} sticker(s) now start after the thumbnail frames ({cv:.3f} s)")
     if not cut_changed and B.get("renderedSig")==vsig(B) and B.get("rendered") and os.path.isfile(os.path.join(VID,B["rendered"])):
+        if B.get("repost"):   # reposts/trials keep their Instagram cover: Thumbnail-tab settings are ignored (2026-12-29)
+            print("  nothing to render (a repost keeps its Instagram cover; Thumbnail-tab settings are ignored)")
+            B=J(BP); B["status"]="rendered"; json.dump(B,open(BP,"w"),indent=1); return
         print("== thumbnail only (cuts and visuals unchanged: the Glorious video is kept) ==")
         if not make_thumb(name,D,BP,B): print("  nothing changed"); B=J(BP); B["status"]="rendered"; json.dump(B,open(BP,"w"),indent=1); return
         B=J(BP); vid=os.path.join(VID,B["rendered"]); olds=glob.glob(vid[:-4]+"_cover*.mp4")
