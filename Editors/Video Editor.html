@@ -360,6 +360,19 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
 
 <script>
 "use strict";
+/* Drags end the moment the mouse button is up (her bug 2026-12-29: just hovering over the timeline moved the playhead).
+   Chrome sometimes never delivers pointerup to a captured element (released outside the window, focus change), which left
+   onpointermove set, so every hover kept dragging. Every drag here starts with setPointerCapture: remember that element and
+   end its drag on the first move with no button pressed, on pointercancel / lostpointercapture, or when the window blurs. */
+(()=>{const live=new Set(),cap=Element.prototype.setPointerCapture;
+  Element.prototype.setPointerCapture=function(id){live.add(this);return cap.call(this,id)};
+  const end=(el,ev)=>{live.delete(el);if(!el.onpointermove&&!el.onpointerup)return;const up=el.onpointerup;
+    el.onpointermove=null;el.onpointerup=null;try{up&&up(ev||new PointerEvent('pointerup'))}catch(err){console.error(err)}};
+  document.addEventListener('pointermove',e=>{if(e.buttons&1||!live.size)return;for(const el of [...live])end(el,e)},true);
+  for(const t of ['pointercancel','lostpointercapture'])
+    document.addEventListener(t,e=>{const el=e.target;if(live.has(el))setTimeout(()=>end(el,e),0)},true);
+  window.addEventListener('blur',()=>{for(const el of [...live])end(el)});
+})();
 const $=s=>document.querySelector(s);
 const S={vid:null,lib:null,proj:null,projFile:null,projects:[],clips:[],clipMap:{},urls:{},thumbs:{},usage:[],lastUsed:new Set(),
   sel:null,pps:150,snap:true,dirty:false,undo:[],redo:[],filter:'all',q:'',libMode:'add',playUntil:null,
