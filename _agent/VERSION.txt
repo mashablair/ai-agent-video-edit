@@ -105,3 +105,7 @@ glorious.py added 2026-10-20: Glorious visuals renderer (captions engine 'glorio
 2026-12-29  List files moved into editor files/ (her request: she never reads them). thumbnail.py writes <code>_thumb[_vN]_list.txt there (listfile()); Video Editor's Thumbnail tab reads editor files/ first, then the old spot; post.py archive copies _glorious_list.txt from either; skills + CLAUDE.md say editor files/. Existing lists in Videos/*/ moved. Backups: _agent/tmp/before_lists_to_editor_files_2026-12-29/.
 
 2026-12-29  Cut Editor lists trial reels too (her request): findProjects scans Videos/ then Trials/, trials shown as "🧪 Trial · <name>" like the Video Editor; the no-write-access toast names the right folder. Backup: _agent/tmp/before_cut_editor_trials_2026-12-29/.
+
+2026-12-29  9 new reaction GIFs from her (hell-no, yes-maam, yappy-dog, 01-03 each) converted into Stickers/reactions-gif/ (320 px wide, 15 fps, own palette, metadata stripped); her originals moved to _agent/tmp/_to_delete/stickers-originals-2026-12-29/. quick-trials skill GIF list updated.
+
+2026-12-29  Video Editor Cut tab mouse (her request: hovering kept selecting words): click = jump the playhead, no selection; drag = select; double-click = select one word; shift+click extends; Esc or a click on empty text clears. Drag only extends while a button is really pressed (e.buttons) and pointercancel/blur end it (a lost pointerup left it 'dragging'). Backup: _agent/tmp/before_cut_select_ux_2026-12-29/.

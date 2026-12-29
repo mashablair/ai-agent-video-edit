@@ -1455,7 +1455,7 @@ function renderCut(){if(!S.cut||S.tab!=='cut')return;
   else if(S.cjoin!=null&&K[S.cjoin+1]){const p=joinPause(K,S.cjoin);a=`<span>Pause at this join: <b>${(p.tail+p.head).toFixed(2)}s</b> of silence</span><button id="jLess">− Shorter</button><button id="jMore">+ Longer</button><button id="jHear">▶ Hear</button>
     <span class="nud" title="Move the end of the piece before the join (− = cut more of it, + = keep more)">End of before: <button data-nd="0,-0.05">−50</button><button data-nd="0,-0.01">−10</button><button data-nd="0,0.01">+10</button><button data-nd="0,0.05">+50</button> ms</span>
     <span class="nud" title="Move the start of the piece after the join (− = keep more of it, + = cut more)">Start of after: <button data-nd="1,-0.05">−50</button><button data-nd="1,-0.01">−10</button><button data-nd="1,0.01">+10</button><button data-nd="1,0.05">+50</button> ms</span>`}
-  else a='<span class="muted">Select words to cut or restore, or click a join or a silence marker.</span>';
+  else a='<span class="muted">Click a word to jump there. Drag or double-click to select words (shift+click extends), then cut or restore. Click a join or a silence marker to change it.</span>';
   a+=`<label class="tog" style="margin-left:auto"><input type="checkbox" id="cutHear"${S.cutHear?' checked':''}> Play after each edit</label>`;
   $('#cutAct').innerHTML=a;
   $('#cutHear').onchange=e=>S.cutHear=e.target.checked;
@@ -1481,16 +1481,31 @@ function cutNow(t){if(!S.cut)return;const i=cwordAt(main.e2r(t));if(i===S.cnow)r
   const o=$(`#cutText .cw.now`);if(o)o.classList.remove('now');const el=$(`#cutText .cw[data-i="${i}"]`);S.cnow=i;
   if(el){el.classList.add('now');if(!main.paused){const b=$('#cutText'),r=el.getBoundingClientRect(),br=b.getBoundingClientRect();if(r.top<br.top||r.bottom>br.bottom)b.scrollTop+=r.top-br.top-60}}}
 S.cutHear=true;
-let cDown=null;
-$('#cutText').addEventListener('pointerdown',e=>{const ps=e.target.closest('.ps');
+/* Cut tab mouse (her request, 2026-12-29: hovering kept selecting words): click = jump the playhead there, nothing selected;
+   drag across words = select; double-click = select that word; shift+click = extend the selection from where it started;
+   Esc or a click clears it. A drag only selects while a button is really pressed (e.buttons): Chrome sometimes never sent the
+   pointerup (pointercancel), which left the editor "dragging" so every hovered word got selected. */
+let cDown=null,cLast={i:-1,t:0};
+const cEnd=()=>{cDown=null};
+$('#cutText').addEventListener('pointerdown',e=>{if(e.button!==0)return;const ps=e.target.closest('.ps');
   if(ps){S.cpause={a:+ps.dataset.a,b:+ps.dataset.b};S.cjoin=null;S.csel=null;main.pause();seek(Math.max(0,r2eK(S.keep,S.cpause.a)-1));renderCut();return}
   S.cpause=null;const jn=e.target.closest('.jn');
   if(jn){const k=+jn.dataset.k;S.cjoin=k;S.csel=null;main.pause();seek(Math.max(0,r2eK(S.keep,S.keep[k][1]-0.001)-1));renderCut();return}
-  const w=e.target.closest('.cw');if(!w)return;const i=+w.dataset.i;cDown={i,moved:false};S.cjoin=null;S.csel={i,j:i};renderCut()});
-$('#cutText').addEventListener('pointerover',e=>{if(!cDown)return;const w=e.target.closest('.cw');if(!w)return;const i=+w.dataset.i;if(i!==cDown.i)cDown.moved=true;
-  S.csel={i:Math.min(cDown.i,i),j:Math.max(cDown.i,i)};renderCut()});
-window.addEventListener('pointerup',()=>{if(!cDown)return;const d=cDown;cDown=null;
-  if(!d.moved&&ckept(d.i)){const w=CW()[d.i],k=pieceIn(S.keep,wmid(w));const playing=!main.paused;seek(r2eK(S.keep,Math.max(w.s-0.03,S.keep[k][0])));if(playing)main.play()}});
+  const w=e.target.closest('.cw');
+  if(!w){if(S.csel||S.cjoin!=null){S.csel=null;S.cjoin=null;renderCut()}return}
+  e.preventDefault();const i=+w.dataset.i;S.cjoin=null;
+  if(e.shiftKey&&S.csel){const an=S.canchor??S.csel.i;S.csel={i:Math.min(an,i),j:Math.max(an,i)};renderCut();return}
+  cDown={i,moved:false}});
+$('#cutText').addEventListener('pointerover',e=>{if(!cDown)return;if(!(e.buttons&1)){cEnd();return}
+  const w=e.target.closest('.cw');if(!w)return;const i=+w.dataset.i;if(i===cDown.i&&!cDown.moved)return;cDown.moved=true;
+  S.canchor=cDown.i;S.csel={i:Math.min(cDown.i,i),j:Math.max(cDown.i,i)};renderCut()});
+window.addEventListener('pointercancel',cEnd);window.addEventListener('blur',cEnd);
+window.addEventListener('pointerup',()=>{if(!cDown)return;const d=cDown;cDown=null;if(d.moved)return;
+  const now=performance.now(),dbl=cLast.i===d.i&&now-cLast.t<400;cLast={i:d.i,t:dbl?0:now};
+  if(dbl){S.canchor=d.i;S.csel={i:d.i,j:d.i};main.pause();renderCut();return}
+  const had=!!S.csel;S.csel=null;
+  if(ckept(d.i)){const w=CW()[d.i],k=pieceIn(S.keep,wmid(w));const playing=!main.paused;seek(r2eK(S.keep,Math.max(w.s-0.03,S.keep[k][0])));if(playing)main.play()}
+  if(had)renderCut()});
 
 /* ---------- thumbnail tab (2026-12-08) ----------
    Her own thumbnail: a video frame (or an image she adds to the video's folder), framed by dragging, with the headline in the
