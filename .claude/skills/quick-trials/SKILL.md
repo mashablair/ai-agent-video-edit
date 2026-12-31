@@ -24,9 +24,17 @@ The heavier `make-trials` skill (new hook, re-render from the clean video) is on
   - Short videos are barely cut, if at all.
   - Cut only what clearly hurts it: dead air, a slow opening, a repeated or tangled stretch.
   - If a video clearly needs real shortening to go viral, **propose it and ask her (case by case)**; don't do it unasked.
+  - Update 2026-12-31 (her words: "if appropriate you can cut videos for those trial reels, use your judgment"): cut wherever it clearly makes the trial better (slow stretches, repeats, doubled words) without asking; say what was cut in the reply. Still never cut just to hit a length.
 - **Comment stickers** come from Amani's PNGs, and more are in `Stickers/comments/`.
   - Keep each one up as long as it works: often 8-15 s, sometimes the **whole video**, depending on the other visuals.
   - Not just 3 s.
+- **Which sticker when there's no good comment** (her order, 2026-12-31; I decide, she only reviews the finished trial):
+  1. A clearly great real comment from Amani: use it. A weak one is not used (she called Amani's "Is your man weak or strong?" card bad).
+     Look up themes in `_agent/comment_stickers.md` (32 real comments Amani picked, 2026-12-31, grouped by topic); they also work in mains where one fits.
+  2. Else a fitting question from `Stickers/questions/` (her 32+ "Ask me a question!" library; she likes them).
+  3. Else write a new question for the video: `~/vidpolish/.venv/bin/python _agent/make_question_sticker.py "How do I know if my man is weak or strong?"` (exact library style, saved as the next `question-sticker-NN-v4.png`, so the library grows).
+  4. Where a question doesn't fit (or as an extra later in the video): a text pill from `Stickers/reaction-pills-v2/` (make new ones in that style when none fits) plus a funny reaction GIF.
+  Never fake a viewer comment with a username; those come only from Amani's screenshots. A question sticker can cover the reel's burned-in hook box in the first seconds.
 - **Reaction GIFs:** **I pick them**, from `Stickers/reactions-gif/` (applause, bye, cat-funny, chef-kiss, coffee-sip, eye-roll, facepalm, king, laughing, mic-drop, mind-blown, nope, popcorn, queen, sassy, shocked, shrug, side-eye, slow-clap, wink-kiss, and since 2026-12-29 hell-no, yes-maam, yappy-dog, hell-yes, drake (yes/no), blinking-guy, confused (math lady), disaster-girl, distracted-boyfriend, kombucha-girl, awkward-look (monkey puppet), success-kid).
   - 1-2 per video, on a moment they match (a punchline, a "can you believe it", a sassy line).
   - More than that looks like spam.

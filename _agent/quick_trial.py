@@ -51,7 +51,7 @@ def prep(g):
         f, stem = MT.find_clean(code)
     code = code or "rp-" + dt.date.today().strftime("%m%d")
     logp, log = MT.trials_log(code)
-    n = 1 + max([int(m.group(1)) for d in glob.glob(f"{VID}/Trials/{code} trial*") for m in [re.search(r" trial(\d+)", d)] if m]
+    n = 1 + max([int(m.group(1)) for d in glob.glob(f"{VID}/Trials/{code} trial*") + glob.glob(f"{VID}/Trials/*/{code} trial*") for m in [re.search(r" trial(\d+)", d)] if m]
                 + [t.get("n", 0) for t in log] + [0])
     topic = g.topic or (" ".join(stem.split(" ")[1:]) if stem else "repost")
     topic = re.sub(r"[^A-Za-z0-9 -]", "", topic).strip() or "repost"
