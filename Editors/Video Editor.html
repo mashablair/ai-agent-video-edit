@@ -1608,6 +1608,8 @@ function thHeadline(c,sp){const W=TH.W,H=TH.H,bang=!!sp.bang,bw=s=>emojiImg('❗
   const padx=Math.floor(s*0.36),pady=Math.floor(s*0.22),x0=64,r=Math.floor(s*0.26);
   let y=Math.floor((sp.boxY||0.875)*H)-30-sum-2*pady;const ytop=y,rows=[];
   const ctr=sp.align==='center';L.forEach((ln,i)=>{const wl=width(ln)+2*padx,xl=ctr?Math.floor((W-wl)/2):x0;rows.push([y-(i===0?pady:0),y+lh[i]+(i===L.length-1?pady:0),xl,xl+wl]);y+=lh[i]});
+  for(let i=1;i<rows.length-1;i++){const a=rows[i-1],b=rows[i],cc=rows[i+1],wt=Math.min(a[3]-a[2],cc[3]-cc[2]);   // no notch (same as thumbnail.py, 2026-12-31)
+    if(b[3]-b[2]<wt){const xl=ctr?Math.floor((W-wt)/2):b[2];rows[i]=[b[0],b[1],xl,xl+wt]}}
   // the stepped box: one rounded rect per line joined into one shape, then laid on at 74%
   const m=document.createElement('canvas');m.width=W;m.height=H;const mx=m.getContext('2d');mx.fillStyle=TH.BOX;
   for(const [a,b,xl,xr] of rows){mx.beginPath();mx.roundRect(xl,a,xr-xl,b-a,r);mx.fill()}

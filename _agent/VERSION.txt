@@ -124,3 +124,9 @@ glorious.py added 2026-10-20: Glorious visuals renderer (captions engine 'glorio
 2026-12-31: extracted Amani's 32 best comments (zip) into Stickers/comments/; theme index _agent/comment_stickers.md; quick-trials points to it.
 2026-12-31: post.py moves a trial's folder to Trials/scheduled/ when it is scheduled or posted (back on cancel/failed); find_video_dir looks there too; quick_trial.py numbering counts it. Backups: ~/ai-agent-posting/backups/post_before_trial_shelf_2026-12-31.py, _agent/tmp/quick_trial_before_shelf_2026-12-31.py.
 2026-12-31: her rename scheduled -> SCHEDULED (post.py SHELF); new Trials/LATER/ for held-back trials (post.py finds them; quick_trial numbering counts every Trials subfolder). rp-1228 trial1 moved there.
+2026-12-31: render_edits.py prune counts Trials/SCHEDULED and Trials/LATER as live (it had deleted ~/vp work dirs of scheduled trials).
+2026-12-31: glorious-visuals skill: CTA card at the end by default when there is a keyword or action (her 1205-3 edit).
+2026-12-31: thumbnail.py + Video Editor preview: no notch in the stepped box (a middle line shorter than both neighbours widens). glorious-thumbnail skill: quality bar from her 1205-3 verdict. Backups: _agent/tmp/thumbnail_before_notch_2026-12-31.py, Video Editor_before_notch_2026-12-31.html.
+2026-12-31: post.py moves posted/scheduled mains to Videos/POSTED/ (archives at schedule time, not publish); find_video_dir and render_edits prune look there. Backup: ~/ai-agent-posting/backups/post_before_main_posted_2026-12-31.py.
+
+2027-01-01  post-to-instagram SKILL: trial slots are now 9:30, 12:15, 15:30 ET (her rule); trials she approves without times go into the next free slots. Mains still on her time.

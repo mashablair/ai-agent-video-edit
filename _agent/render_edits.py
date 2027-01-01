@@ -41,7 +41,7 @@ def prune(dry=False):
     folders got topic names (2026-11-13) are found too."""
     T=f"{AG}/tmp/superseded"
     if not os.path.isdir(T): return
-    codes=sorted({d.split(" ")[0] for r in ("Videos","Trials") if os.path.isdir(f"{VID}/{r}")
+    codes=sorted({d.split(" ")[0] for r in ("Videos","Videos/POSTED","Trials","Trials/SCHEDULED","Trials/LATER") if os.path.isdir(f"{VID}/{r}")   # SCHEDULED/LATER: 2026-12-31
                   for d in os.listdir(f"{VID}/{r}") if os.path.isdir(f"{VID}/{r}/{d}")},key=len,reverse=True)   # trials keep their main video's copies too
     groups={}
     for f in os.listdir(T):

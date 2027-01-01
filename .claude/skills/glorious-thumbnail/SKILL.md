@@ -40,3 +40,11 @@ Built from a GPT render she liked ("Ladies, *Never Be* An Option! 😑") and her
 
 ## Fallback
 If she ever prefers the generated ChatGPT look, the agreed alternative is an OpenAI image API call with her prompt and the chosen frame (needs her API key). Ask before setting that up.
+
+## Quality bar (her verdict on the 1205-3 cover, 2026-12-31: "wasted place above with the car, giant text is completely covering me, the expression is bad")
+Check every thumbnail by looking, before delivering it and again before a main is posted (also when she set it in the Thumbnail tab: flag problems, don't post silently):
+- **Framing:** little headroom (top of her head ~5-10% from the top), face big (about half the frame width); no empty ceiling or sky band.
+- **Text:** 2 lines when possible (`|` forces the break), size ~0.8; the box stays below her chin and covers at most ~20% of the frame.
+- **Expression:** warm or smiling, eyes to camera; never mid-word or a grimace.
+- **Box shape:** no notch: a middle line shorter than both neighbours now widens (thumbnail.py and the editor preview, 2026-12-31).
+Example that passed: 1205-3 frame 30.8 s, `{"zoom":1.6,"cy":0.5,"size":0.8,"headline":"Choose the one | who *chose you*"}`.

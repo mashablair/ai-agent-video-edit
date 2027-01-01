@@ -12,7 +12,7 @@ The poster lives outside this project: `~/ai-agent-posting/` (`post.py`, `README
 
 Her setup (2026-12-28):
 - **GG account only** (@masha_blair_goddess).
-- **On command only.** She says what to post and when: now (`post`) or at a time she names (`schedule`, built 2026-12-29). For now (testing) she gives the time of every post. **Later** (her plan): trials at 11:00, 14:00, 17:00 and the main at 9:00 Eastern; don't fill those slots on your own until she says the testing is over.
+- **On command only.** She says what to post and when: now (`post`) or at a time she names (`schedule`, built 2026-12-29). **Trial slots (her rule, 2027-01-01): 9:30, 12:15 and 15:30 Eastern**, in that order; when she approves trials without naming times, schedule them into the next free slots (today's if still ahead, else tomorrow's). A time she names wins. Mains: she still gives the time (her later plan is 9:00 Eastern; don't auto-fill that until she says so).
 - Route, from Amani's answers (Meta expert, 2026-12-28; file in her Downloads): Instagram API with Instagram Login, app in Development mode, video by public `video_url`.
   - Trials get `trial_params MANUAL` and no `share_to_feed`.
   - Resumable upload is not used, because Meta may ignore the trial setting there and show a trial to everyone.
@@ -37,7 +37,8 @@ Her setup (2026-12-28):
 ## Captions
 - post.py reads `Videos/<name>/<code>_caption.txt`.
 - If she gives a caption, save it there exactly as written and post.
-- **Trials/SCHEDULED/** (her request, 2026-12-31): scheduling or posting a trial moves its folder to `Trials/SCHEDULED/`; cancel, or a failed post found by sync, moves it back to `Trials/`. Mains in `Videos/` never move. post.py finds trials in either place. Once a post is past its time and no failure email came, its folder there is safe for her to delete.
+- **Trials/SCHEDULED/** (her request, 2026-12-31): scheduling or posting a trial moves its folder to `Trials/SCHEDULED/`; cancel, or a failed post found by sync, moves it back to `Trials/`. post.py finds trials in either place. Once a post is past its time and no failure email came, its folder there is safe for her to delete.
+- **Videos/POSTED/** (her request, 2026-12-31): posting or scheduling a main archives it right away (GG_Videos + `_agent/archive/`) and moves its folder to `Videos/POSTED/`; cancel or a failed post moves it back. Everything in POSTED is safe for her to delete.
 - **Location:** every post (now and scheduled) is tagged Boca Raton, Florida: `location_id` 105681686132068 in `~/ai-agent-posting/config.json` (from Amani 2026-12-31, tested on an unpublished container). Meta blocks place search for our app, so a new location needs its ID found by hand (instagram.com/explore/locations/<ID>/...). The API can't add a location to a post that is already live.
 - If not, write one from `<name>_transcript.txt` and the hook in `editor files/<code>_glorious_list.txt`. Show it to her and post only after she OKs it (only approved captions go out). Write it in her GG voice (she speaks to women 35+, not 40+; but for hashtags use #womenover40, not #womenover35: she finds 35 not popular, 2026-12-29):
   - first line = the hook (it shows before "more"), not word for word the on-screen hook text;

@@ -178,6 +178,10 @@ def headline_layers(headline, sticker=None, bang=False, scale=1.0, bottom=None, 
     for i, (ln, h) in enumerate(zip(L, lh)):                               # one rounded rect per line (y0, y1, left, right)...
         wl = width(ln)+2*padx; xl = int((W-wl)/2) if align == "center" else x0
         rows.append((y-(pady if i == 0 else 0), y+h+(pady if i == len(L)-1 else 0), xl, xl+wl)); y += h
+    for i in range(1, len(rows)-1):                                        # no notch: a middle line shorter than both neighbours
+        a, b, c = rows[i-1], rows[i], rows[i+1]; wt = min(a[3]-a[2], c[3]-c[2])   # widens to the narrower one (1205-3, 2026-12-31:
+        if b[3]-b[2] < wt:                                                 # the gap showed her hand and mic sharp, like a hole)
+            xl = int((W-wt)/2) if align == "center" else b[2]; rows[i] = (b[0], b[1], xl, xl+wt)
     for y0, y1, xl, xr in rows: d.rounded_rectangle([xl, y0, xr, y1], radius=r, fill=255)
     for (a0, a1, al, ar), (b0, b1, bl, br) in zip(rows, rows[1:]):        # ...joined into one stepped shape
         d.rectangle([max(al, bl), a1-r, min(ar, br), b0+r], fill=255)
